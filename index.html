@@ -412,7 +412,7 @@ function texMat(c2,o={}){const t=new THREE.CanvasTexture(c2);t.encoding=THREE.sR
 function shade(hex,f){const n=parseInt(hex.slice(1),16);const c=v=>Math.min(255,v*f|0);return`rgb(${c(n>>16)},${c(n>>8&255)},${c(n&255)})`;}
 function shadeHex(hex,f){const n=parseInt(hex.slice(1),16);const c=v=>Math.min(255,v*f|0).toString(16).padStart(2,'0');return'#'+c(n>>16)+c(n>>8&255)+c(n&255);}
 function faceCanvas(skin){const c2=document.createElement('canvas');c2.width=1024;c2.height=256;const g=c2.getContext('2d');
-  g.fillStyle=skin;g.fillRect(0,0,1024,256);const X=u=>512+u*262,Y=v=>128-v*190;g.lineCap='round';
+  g.fillStyle=skin;g.fillRect(0,0,1024,256);const X=u=>512+u*251,Y=v=>128-v*174;g.lineCap='round';
   g.fillStyle='rgba(225,85,75,.18)';for(const s of[-1,1]){g.beginPath();g.ellipse(X(s*0.3),Y(-0.1),22,12,0,0,7);g.fill();}
   for(const s of[-1,1]){g.fillStyle='#141414';g.beginPath();g.ellipse(X(s*0.17),Y(0.07),0.06*262,0.08*190,0,0,7);g.fill();
     g.fillStyle='#fff';g.beginPath();g.arc(X(s*0.17)+4,Y(0.07)-5,4,0,7);g.fill();
@@ -429,37 +429,42 @@ function printCanvas(hex){const c2=document.createElement('canvas');c2.width=256
   return c2;}
 let fig=null;
 function makeFig(skin,shirt){
-  const pants='#2f4a73';const skinM=plastic(skin),shirtM=plastic(shirt),pantsM=plastic(pants),hipM=plastic(shadeHex(pants,0.82)),hairM=plastic('#4a2c1a',{roughness:0.45});
+  // Proportions measured from the 1979 minifigure design patent drawings (US D253,711), in studs (1 stud = 8 mm).
+  const pants='#2f4a73';const skinM=plastic(skin),shirtM=plastic(shirt),pantsM=plastic(pants),hipM=plastic(shadeHex(pants,0.82)),hairM=plastic('#4a2c1a',{roughness:0.45,side:THREE.DoubleSide});
   const root=new THREE.Group();const body=new THREE.Group();body.position.y=1.62;root.add(body);
-  const hip=new THREE.Mesh(rbox(1.92,0.42,0.95,0.06),hipM);hip.position.y=0.17;body.add(hip);
-  const ax=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,1.94,20),hipM);ax.rotation.z=Math.PI/2;body.add(ax);
+  const hip=new THREE.Mesh(rbox(1.95,0.4,1.0,0.06),hipM);hip.position.y=0.18;body.add(hip);
+  const ax=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,1.96,20),hipM);ax.rotation.z=Math.PI/2;body.add(ax);
   const legs=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(0.49*s,0,0);body.add(p);
-    const up=new THREE.Mesh(rbox(0.92,1.24,0.9,0.06),pantsM);up.position.y=-0.72;p.add(up);
-    const ft=new THREE.Mesh(rbox(0.92,0.44,1.14,0.06),pantsM);ft.position.set(0,-1.4,0.11);p.add(ft);return p;});
+    const up=new THREE.Mesh(rbox(0.9,1.3,0.9,0.1,3),pantsM);up.position.y=-0.7;p.add(up);
+    const ft=new THREE.Mesh(rbox(0.9,0.44,1.12,0.06),pantsM);ft.position.set(0,-1.4,0.11);p.add(ft);return p;});
   const torsoP=new THREE.Group();torsoP.position.y=0.38;body.add(torsoP);
-  const tg=rbox(1.95,1.5,0.95,0.06);const pa=tg.attributes.position;for(let i=0;i<pa.count;i++){const t=(pa.getY(i)+0.75)/1.5;pa.setX(i,pa.getX(i)*(1-0.26*t));}
-  tg.translate(0,0.75,0);const torso=new THREE.Mesh(tg,shirtM);torsoP.add(torso);
-  const pg=new THREE.PlaneGeometry(1.9,1.46);const pp=pg.attributes.position;for(let i=0;i<pp.count;i++){const t=(pp.getY(i)+0.73)/1.46;pp.setX(i,pp.getX(i)*(1-0.26*t));}
+  const tg=rbox(1.95,1.6,1.0,0.08);const pa=tg.attributes.position;for(let i=0;i<pa.count;i++){const t=(pa.getY(i)+0.8)/1.6;pa.setX(i,pa.getX(i)*(1-0.23*t));}
+  tg.translate(0,0.8,0);const torso=new THREE.Mesh(tg,shirtM);torsoP.add(torso);
+  const pg=new THREE.PlaneGeometry(1.86,1.54);const pp=pg.attributes.position;for(let i=0;i<pp.count;i++){const t=(pp.getY(i)+0.77)/1.54;pp.setX(i,pp.getX(i)*(1-0.23*t));}
   const pm=texMat(printCanvas(shirt),{transparent:true,alphaTest:0.5,clearcoat:0});
-  const print=new THREE.Mesh(pg,pm);print.position.set(0,0.75,0.477);torsoP.add(print);
+  const print=new THREE.Mesh(pg,pm);print.position.set(0,0.8,0.505);torsoP.add(print);
   const arms=[],elbows=[],hands=[];
-  for(const s of[-1,1]){const p=new THREE.Group();p.position.set(0.86*s,1.3,0);torsoP.add(p);
-    p.add(new THREE.Mesh(new THREE.SphereGeometry(0.31,20,14),shirtM));
-    const ug=new THREE.CylinderGeometry(0.3,0.28,0.8,20);ug.translate(0,-0.4,0);p.add(new THREE.Mesh(ug,shirtM));
-    const e=new THREE.Group();e.position.y=-0.74;e.rotation.x=-0.55;p.add(e);
-    e.add(new THREE.Mesh(new THREE.SphereGeometry(0.28,16,12),shirtM));
-    const fg=new THREE.CylinderGeometry(0.28,0.26,0.62,20);fg.translate(0,-0.31,0);e.add(new THREE.Mesh(fg,shirtM));
-    const wr=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.13,0.2,12),skinM);wr.position.y=-0.68;e.add(wr);
-    const hp=new THREE.Group();hp.position.y=-0.86;e.add(hp);
-    const hd=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.1,12,22,Math.PI*1.6),skinM);hd.rotation.set(0,-Math.PI/2,0.2*Math.PI);hp.add(hd);
+  for(const s of[-1,1]){const p=new THREE.Group();p.position.set(0.84*s,1.42,0);torsoP.add(p);
+    p.add(new THREE.Mesh(new THREE.SphereGeometry(0.3,22,16),shirtM));
+    const ug=new THREE.CylinderGeometry(0.3,0.28,0.78,22);ug.translate(0,-0.39,0);p.add(new THREE.Mesh(ug,shirtM));
+    const e=new THREE.Group();e.position.y=-0.72;e.rotation.x=-0.7;p.add(e);
+    e.add(new THREE.Mesh(new THREE.SphereGeometry(0.28,20,14),shirtM));
+    const fg=new THREE.CylinderGeometry(0.28,0.26,0.58,22);fg.translate(0,-0.29,0);e.add(new THREE.Mesh(fg,shirtM));
+    const wr=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,0.18,14),skinM);wr.position.y=-0.64;e.add(wr);
+    const hp=new THREE.Group();hp.position.y=-0.74;e.add(hp);
+    // C-shaped clip hand: ring axis points forward, opening faces down and inward (as in the patent front view)
+    const hd=new THREE.Mesh(new THREE.TorusGeometry(0.21,0.1,14,26,Math.PI*1.5),skinM);hd.position.set(-0.15*s,-0.15,0);if(s>0)hd.rotation.y=Math.PI;hp.add(hd);
     arms.push(p);elbows.push(e);hands.push(hp);}
-  const neck=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.32,0.2,20),skinM);neck.position.y=1.58;torsoP.add(neck);
-  const headP=new THREE.Group();headP.position.y=1.66;torsoP.add(headP);
-  const pts=[[0,-.5],[.5,-.5],[.585,-.465]];for(let i=0;i<=10;i++)pts.push([.62,-.42+i*.084]);pts.push([.585,.465],[.5,.5],[0,.5]);
-  const head=new THREE.Mesh(new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0],p[1])),48,Math.PI,Math.PI*2),texMat(faceCanvas(skin),{side:THREE.DoubleSide}));head.position.y=0.55;headP.add(head);
-  const cap=new THREE.Mesh(new THREE.SphereGeometry(0.69,36,18,0,Math.PI*2,0,Math.PI/2),hairM);cap.scale.set(1,0.62,1.02);cap.position.y=0.95;headP.add(cap);
-  const bk=new THREE.Mesh(new THREE.CylinderGeometry(0.69,0.69,0.72,36,1,true,Math.PI*0.36,Math.PI*1.28),hairM);bk.material.side=THREE.DoubleSide;bk.position.y=0.62;headP.add(bk);
-  const fr=new THREE.Mesh(rbox(1.05,0.2,0.28,0.06),hairM);fr.position.set(0.06,1.0,0.52);fr.rotation.set(0.3,0,-0.1);headP.add(fr);
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.3,0.14,20),skinM);neck.position.y=1.67;torsoP.add(neck);
+  const headP=new THREE.Group();headP.position.y=1.72;torsoP.add(headP);
+  // head: wider than tall (patent ratio ~1.18), softly rounded top and bottom edges
+  const pts=[[0,-.55],[.52,-.55],[.62,-.51]];for(let i=0;i<=10;i++)pts.push([.65,-.46+i*.092]);pts.push([.62,.51],[.52,.55],[0,.55]);
+  const head=new THREE.Mesh(new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0],p[1])),56,Math.PI,Math.PI*2),texMat(faceCanvas(skin),{side:THREE.DoubleSide}));head.position.y=0.58;headP.add(head);
+  const stud=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.18,20),skinM);stud.position.y=1.22;headP.add(stud);
+  // hair piece: dome over the top, longer at the back, with a smooth hairline across the forehead
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(0.73,40,20,0,Math.PI*2,0,Math.PI/2),hairM);cap.scale.set(1,0.6,1.02);cap.position.y=0.98;headP.add(cap);
+  const bk=new THREE.Mesh(new THREE.CylinderGeometry(0.73,0.71,0.68,40,1,true,Math.PI*0.36,Math.PI*1.28),hairM);bk.position.y=0.64;headP.add(bk);
+  const fr=new THREE.Mesh(new THREE.CylinderGeometry(0.735,0.735,0.14,40,1,true,-Math.PI*0.5,Math.PI),hairM);fr.position.y=0.96;headP.add(fr);
   root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});print.castShadow=false;
   return{g:root,body,torsoP,headP,legs,arms,elbows,hands};
 }
@@ -511,7 +516,7 @@ function physics(e,dt,fly){let blocked=false;const p=e.pos;
 function step(e,dt,fly){let b=false;const n=dt>0.025?2:1;for(let i=0;i<n;i++)b=physics(e,dt/n,fly)||b;return b;}
 
 /* ---------- game state ---------- */
-const player={pos:V(0,1.2,0),vel:V(),kb:V(),hw:0.96,hd:0.55,h:4.9,onGround:false,hp:10};
+const player={pos:V(0,1.2,0),vel:V(),kb:V(),hw:0.96,hd:0.55,h:5.1,onGround:false,hp:10};
 let mode=null,playing=false,paused=false,panelOpen=false,dead=false;
 let yaw=0.6,pitch=0.3,firstPerson=false,fly=false,cycleOn=false,hiQ=true;
 let sel=3,color=0,rot=false,setSel=-1,setRot=0,setCache=null;
@@ -703,7 +708,7 @@ function setQuality(h){hiQ=h&&!!composer;renderer.toneMapping=hiQ?THREE.NoToneMa
   scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true);});for(const m of allMats)m.needsUpdate=true;}
 
 /* ---------- character animation ---------- */
-const J0={ll:0,rl:0,la:0,ra:0,laz:0,raz:0,le:-0.55,re:-0.55,hl:0,hr:0,tw:0,lean:0,roll:0,bob:0,hy:0,hp:0};const Jc={...J0};
+const J0={ll:0,rl:0,la:0,ra:0,laz:0,raz:0,le:-0.7,re:-0.7,hl:0,hr:0,tw:0,lean:0,roll:0,bob:0,hy:0,hp:0};const Jc={...J0};
 const wrap=a=>((a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
 function animate(dt,spd,amt){const P=player,f=fig,t=clock,T={...J0};const moving=amt>0.1;
   if(moving||!P.onGround){idleT=0;fidget=null;if(emote&&moving)emote=null;}else idleT+=dt;
@@ -759,8 +764,8 @@ function update(dt){const P=player,k=keys;clock+=dt;
   visY+=(P.pos.y-visY)*Math.min(1,dt*16);f.g.position.set(P.pos.x,visY,P.pos.z);f.g.visible=!firstPerson;
   const spd=Math.hypot(P.vel.x,P.vel.z);walk+=dt*spd*0.95;if(punchT>0)punchT-=dt;
   animate(dt,spd,Math.min(1,spd/6));
-  const T=V(P.pos.x,visY+4.4,P.pos.z);
-  if(firstPerson){camera.position.set(P.pos.x,visY+4.5,P.pos.z);camera.lookAt(camera.position.x-sy*Math.cos(pitch),camera.position.y-Math.sin(pitch),camera.position.z-cyw*Math.cos(pitch));}
+  const T=V(P.pos.x,visY+4.6,P.pos.z);
+  if(firstPerson){camera.position.set(P.pos.x,visY+4.7,P.pos.z);camera.lookAt(camera.position.x-sy*Math.cos(pitch),camera.position.y-Math.sin(pitch),camera.position.z-cyw*Math.cos(pitch));}
   else{const dist=12,r=V(cyw,0,-sy).multiplyScalar(1.8);
     camera.position.set(T.x+sy*Math.cos(pitch)*dist+r.x,T.y+Math.sin(pitch)*dist,T.z+cyw*Math.cos(pitch)*dist+r.z);
     const gh=Hc(Math.floor(camera.position.x),Math.floor(camera.position.z));const minY=Math.max(0.6,(gh>-99?gh*PH:0)+0.8);if(camera.position.y<minY)camera.position.y=minY;
