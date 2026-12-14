@@ -86,6 +86,20 @@ label.fresh input{width:20px;height:20px}
 .card.no{opacity:.5}
 .card:hover{transform:translateY(-2px)}
 .stack{display:grid;gap:12px}
+#hud>*,.ov>*{zoom:var(--ui,1)}
+.accgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px}
+label.acc{display:flex;gap:10px;align-items:flex-start;background:#fff8;border-radius:12px;padding:10px 12px;font-size:14px;cursor:pointer}
+label.acc input{width:22px;height:22px;flex:none;margin:2px 0 0}
+label.acc b{display:block;font-size:16px}
+.accsl{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:center;margin-top:14px;font-weight:600}
+.accsl select,.accsl input{font:inherit;min-height:36px}
+.accsl select{border-radius:10px;border:2px solid #1b1b1b;padding:4px 8px;background:#fff}
+label.acc input:focus-visible,.accsl select:focus-visible,.accsl input:focus-visible,.card:focus-visible{outline:3px solid #1b1b1b;outline-offset:2px}
+#cap{position:absolute;left:14px;top:46%;background:rgba(15,22,34,.82);color:#fff;padding:8px 14px;border-radius:12px;font-size:17px;opacity:0;transition:opacity .3s;max-width:40vw}
+#cap.show{opacity:1}
+body.bigcross #cross{width:46px;height:46px}
+body.bigcross #cross:before{left:20px;top:2px;width:6px;height:42px;box-shadow:0 0 0 2px #000}
+body.bigcross #cross:after{top:20px;left:2px;height:6px;width:42px;box-shadow:0 0 0 2px #000}
 </style>
 </head><body>
 <div id="load">Loading the brick factory…</div>
@@ -100,6 +114,7 @@ label.fresh input{width:20px;height:20px}
     <div><b>Mouse</b>look around</div>
     <div><b>Left click</b>break · dig · chop · pet</div>
     <div><b>Right click</b>place brick</div>
+    <div><b>J / K</b>break / place (no mouse)</div>
     <div><b>1–9 · wheel</b>brick type</div>
     <div><b>Q / E</b>change colour</div>
     <div><b>E</b>drive a car · use a computer</div>
@@ -111,6 +126,7 @@ label.fresh input{width:20px;height:20px}
   </div>
   <div id="bar"><div id="setTag" class="chip"></div><div id="colors"></div><div id="slots"></div></div>
   <div id="hint"></div>
+  <div id="cap" role="status" aria-live="polite"></div>
   <div id="toast"></div>
   <div id="hurt"></div>
 </div>
@@ -126,12 +142,13 @@ label.fresh input{width:20px;height:20px}
       <button class="big red" id="goS">Survival<small>Dig for bricks, earn studs, survive the night</small></button>
     </div>
     <label class="fresh"><input type="checkbox" id="fresh"> Start a fresh world with new terrain (otherwise your saved world continues)</label>
+    <div class="row" style="margin-top:14px"><button class="big dark" id="accBtn" style="flex:0 1 330px">Accessibility<small>Easy mode, no-mouse controls, bigger text, captions</small></button></div>
     <div class="keys">
       <div><b>W A S D</b>walk</div><div><b>Space</b>jump, flip</div><div><b>Shift</b>run</div><div><b>Mouse</b>look</div>
-      <div><b>Left click</b>break, dig, chop, pet</div><div><b>Right click</b>place</div><div><b>1–9</b>brick type</div><div><b>Q / E</b>colour</div>
+      <div><b>Left click</b>break, dig, chop, pet</div><div><b>Right click</b>place</div><div><b>J / K</b>break / place</div><div><b>1–9</b>brick type</div><div><b>Q / E</b>colour</div>
       <div><b>R</b>rotate, siren</div><div><b>B</b>sets catalog</div><div><b>E</b>drive, use computer</div><div><b>X / Z</b>wave / dance</div><div><b>G</b>graphics</div>
     </div>
-    <p class="note">Click the game to capture the mouse. Best played with a keyboard and mouse.</p>
+    <p class="note">Click the game to capture the mouse. No mouse, or clicking is hard? Turn on <b>Play without a mouse</b> in Accessibility, or press J to break and K to place.</p>
   </div>
 </div>
 
@@ -144,6 +161,7 @@ label.fresh input{width:20px;height:20px}
       <button class="big dark" id="newWorld">New world<small>New terrain for this mode</small></button>
       <button class="big dark" id="toMenu">Main menu<small>Saves and switches mode</small></button>
     </div>
+    <button class="big dark" id="accBtn2">Accessibility<small>Easy mode, no-mouse controls, bigger text, captions</small></button>
   </div>
 </div>
 
@@ -158,6 +176,34 @@ label.fresh input{width:20px;height:20px}
         <button class="pcbtn" data-app="snake">Snake</button>
       </div>
       <div id="pcApp"></div>
+    </div>
+  </div>
+</div>
+<div id="access" class="ov" hidden>
+  <div class="panel" role="dialog" aria-labelledby="accTitle" style="width:min(720px,100%)">
+    <h2 id="accTitle">Accessibility</h2>
+    <p class="sub" style="margin-bottom:10px">Make the game easier to see, hear and control. Changes apply straight away and are remembered.</p>
+    <div class="accgrid">
+      <label class="acc"><input type="checkbox" data-a="easy"><span><b>Easy survival</b>Fewer, weaker brick bots. No fall damage, faster healing, sets cost half and you keep your studs.</span></label>
+      <label class="acc"><input type="checkbox" data-a="arrows"><span><b>Play without a mouse</b>Arrow keys look around and the centre cross aims. J breaks, K places.</span></label>
+      <label class="acc"><input type="checkbox" data-a="run"><span><b>Always run</b>Run without holding Shift. Hold Shift to walk.</span></label>
+      <label class="acc"><input type="checkbox" data-a="calm"><span><b>Calm mode</b>No spinning flips, no fast flashing lights and a softer red flash when hurt.</span></label>
+      <label class="acc"><input type="checkbox" data-a="captions"><span><b>Sound captions</b>Show text for important sounds, like where a brick bot is coming from.</span></label>
+      <label class="acc"><input type="checkbox" data-a="cross"><span><b>Big crosshair</b>A larger, high-contrast aiming cross.</span></label>
+      <label class="acc"><input type="checkbox" data-a="names"><span><b>Say colour names</b>Show the colour's name when you change colour.</span></label>
+      <label class="acc"><input type="checkbox" data-a="invert"><span><b>Invert looking up and down</b></span></label>
+    </div>
+    <div class="accsl">
+      <label for="accUi">Text and button size</label>
+      <select id="accUi" data-a="ui"><option value="1">Normal</option><option value="1.2">Large</option><option value="1.4">Extra large</option></select>
+      <label for="accSens">Look speed <output id="accSensV"></output></label>
+      <input id="accSens" type="range" min="0.3" max="2.5" step="0.1" data-a="sens">
+      <label for="accFov">Field of view <output id="accFovV"></output></label>
+      <input id="accFov" type="range" min="50" max="90" step="1" data-a="fov">
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="big dark" id="accReset" style="flex:0 1 200px">Reset to default</button>
+      <button class="big blue" id="accDone" style="flex:0 1 200px">Done</button>
     </div>
   </div>
 </div>
@@ -843,13 +889,13 @@ function icon(w,d,h,hex){const cols=Math.max(w,d),rows=Math.min(w,d),s=9,tw=cols
 function renderBar(){const surv=mode==='survival';
   $('slots').innerHTML=SHAPES.map((s,i)=>`<button class="slot ${i===sel&&setSel<0?'on':''} ${surv&&!inv[i]?'empty':''}" data-i="${i}" aria-label="${s[3]}">${icon(s[0],s[1],s[2],COLORS[color][1])}<span class="k">${i+1}</span>${surv?`<span class="n">${inv[i]}</span>`:''}<span class="l">${s[3]}</span></button>`).join('');
   $('colors').innerHTML=COLORS.map((c,i)=>`<button class="sw ${i===color?'on':''}" data-c="${i}" title="${c[0]}" aria-label="${c[0]}" style="background:${c[1]}"></button>`).join('');
-  $('setTag').textContent=setSel>=0?`Placing set: ${SETS[setSel].name}${surv?' · costs '+SETS[setSel].cost+' studs':''} · R rotates · 1–9 back to bricks`:'';}
+  $('setTag').textContent=setSel>=0?`Placing set: ${SETS[setSel].name}${surv?' · costs '+setCost(SETS[setSel])+' studs':''} · R rotates · 1–9 back to bricks`:'';}
 function renderHearts(){const hp=player.hp;$('hearts').innerHTML=mode==='survival'?Array.from({length:10},(_,i)=>`<svg viewBox="0 0 24 24"><path d="${HEART}" fill="${i<hp?'#e3262b':'#3a3f47'}" stroke="#fff" stroke-width="1.5"/></svg>`).join(''):'';}
 function renderInfo(){const h=Math.floor(time*24),m=Math.floor((time*24-h)*60);
   $('info').textContent=`${mode==='creative'?'Creative':'Survival'} · Day ${day} · ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}${sunElev<-0.05?' · Night':''}${fly?' · Flying':''}`;
   $('studs').textContent=mode==='survival'?`Studs: ${studs}`:`${bricks.size} bricks placed · Graphics ${hiQ?'high':'fast'}`;}
 let toastT=0;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),2400);}
-$('bar').addEventListener('click',e=>{const s=e.target.closest('.slot'),c=e.target.closest('.sw');if(s){sel=+s.dataset.i;setSel=-1;}if(c)color=+c.dataset.c;renderBar();});
+$('bar').addEventListener('click',e=>{const s=e.target.closest('.slot'),c=e.target.closest('.sw');if(s){sel=+s.dataset.i;setSel=-1;}if(c){color=+c.dataset.c;if(acc.names)toast(COLORS[color][0]);}renderBar();});
 
 /* ---------- input ---------- */
 let locked=false,lockOK=true,everLocked=false;const mouse={x:innerWidth/2,y:innerHeight/2};let down=null;
@@ -866,19 +912,20 @@ cv.addEventListener('mousedown',e=>{if(!playing||paused||panelOpen||dead)return;
 addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;
   if(locked)look(e.movementX,e.movementY);else if(down){down.m+=Math.abs(e.movementX)+Math.abs(e.movementY);if(down.m>4)look(e.movementX,e.movementY);}});
 addEventListener('mouseup',()=>{if(down&&down.m<=4&&!locked)act(down.b);down=null;});
-function look(dx,dy){lastLook=clock;yaw-=dx*0.0026;pitch+=dy*0.0022;const lo=firstPerson?-1.45:-0.35,hi=firstPerson?1.45:1.25;pitch=Math.max(lo,Math.min(hi,pitch));}
+function look(dx,dy){lastLook=clock;yaw-=dx*0.0026*acc.sens;pitch+=dy*0.0022*acc.sens*(acc.invert?-1:1);const lo=firstPerson?-1.45:-0.35,hi=firstPerson?1.45:1.25;pitch=Math.max(lo,Math.min(hi,pitch));}
 cv.addEventListener('wheel',e=>{if(!playing)return;e.preventDefault();sel=(sel+(e.deltaY>0?1:-1)+SHAPES.length)%SHAPES.length;setSel=-1;renderBar();},{passive:false});
-addEventListener('keydown',e=>{if(pcCur){if(e.code==='Escape')closePC();return;}keys[e.code]=true;if(['Space','Tab','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
+addEventListener('keydown',e=>{if(pcCur){if(e.code==='Escape')closePC();return;}if(accOpen){if(e.code==='Escape')closeAccess();return;}keys[e.code]=true;if(['Space','Tab','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
   if(!playing||dead)return;
   if(e.code==='Escape'){if(panelOpen)closeSets();else if(!lockOK)setPause(!paused);return;}
   if(paused||panelOpen){if(e.code==='KeyB'&&panelOpen)closeSets();return;}
-  if(driving){if(e.code==='KeyE'&&!e.repeat)exitVehicle();if(e.code==='Space'&&!e.repeat)sfx('horn');
-    if(e.code==='KeyR'&&driving.s.veh.siren){driving.siren=!driving.siren;setSirenSound(driving.siren);}
+  if(driving){if(e.code==='KeyE'&&!e.repeat)exitVehicle();if(e.code==='Space'&&!e.repeat){sfx('horn');caption('Honk!');}
+    if(e.code==='KeyR'&&driving.s.veh.siren){driving.siren=!driving.siren;setSirenSound(driving.siren);caption(driving.siren?'Siren on':'Siren off');}
     if(e.code==='KeyV'){firstPerson=!firstPerson;pitch=firstPerson?0:0.3;}if(e.code==='KeyH')help.hidden=!help.hidden;if(e.code==='KeyG'){setQuality(!hiQ);toast(hiQ?'Graphics: high':'Graphics: fast');}return;}
   if(e.code==='Space'&&!e.repeat)jumpReq=true;
+  if((e.code==='KeyJ'||e.code==='KeyK')&&!e.repeat){initAudio();updAim();act(e.code==='KeyJ'?0:2);}
   const d=e.code.match(/^Digit([1-9])$/);if(d){sel=+d[1]-1;setSel=-1;renderBar();}
-  if(e.code==='KeyQ'){color=(color+COLORS.length-1)%COLORS.length;renderBar();}
-  if(e.code==='KeyE'&&!e.repeat){const u=useTarget();if(u&&u.v)enterVehicle(u.v);else if(u)openPC(u.pc);else{color=(color+1)%COLORS.length;renderBar();}}
+  if(e.code==='KeyQ'){color=(color+COLORS.length-1)%COLORS.length;renderBar();if(acc.names)toast(COLORS[color][0]);}
+  if(e.code==='KeyE'&&!e.repeat){const u=useTarget();if(u&&u.v)enterVehicle(u.v);else if(u)openPC(u.pc);else{color=(color+1)%COLORS.length;renderBar();if(acc.names)toast(COLORS[color][0]);}}
   if(e.code==='KeyR'){if(setSel>=0){setRot=(setRot+1)%4;setCache=null;}else rot=!rot;}
   if(e.code==='KeyB')openSets();
   if(e.code==='KeyV'){firstPerson=!firstPerson;pitch=firstPerson?0:0.3;}
@@ -910,7 +957,7 @@ function terrainRay(o,d,maxD){const inside=t=>{const x=o.x+d.x*t,y=o.y+d.y*t,z=o
   return null;}
 function updAim(){
   ghost.visible=false;setGhost.visible=false;aim=null;
-  if(locked)ndc.set(0,0);else ndc.set(mouse.x/innerWidth*2-1,-(mouse.y/innerHeight)*2+1);
+  if(locked||acc.arrows)ndc.set(0,0);else ndc.set(mouse.x/innerWidth*2-1,-(mouse.y/innerHeight)*2+1);
   ray.setFromCamera(ndc,camera);ray.far=90;
   const targets=bricksG.children.slice();for(const e of enemies)targets.push(e.g);for(const v of vehicles)targets.push(v.g);for(const m of treeMeshes)if(m.count)targets.push(m);
   for(const a of animals)if(a.g.visible&&Math.hypot(a.pos.x-player.pos.x,a.pos.z-player.pos.z)<40)targets.push(a.g);
@@ -930,7 +977,7 @@ function updAim(){
   else{const[tx,tz]=hit.terrain;aim={terrain:hit.terrain};
     if(n.y>0.5){cx=tx;cz=tz;cy=Hc(tx,tz);}else{cx=tx+n.x;cz=tz+n.z;cy=Math.max(0,Math.floor(p.y/PH+0.001));side=n;}}
   if(setSel>=0){const s=curSet();const ox=cx-Math.floor(s.W/2),oz=cz-Math.floor(s.D/2);
-    let ok=setFits(s,ox,cy,oz)&&!overlapsPlayer(ox,cy,oz,s.W,s.D,60);if(mode==='survival'&&studs<SETS[setSel].cost)ok=false;
+    let ok=setFits(s,ox,cy,oz)&&!overlapsPlayer(ox,cy,oz,s.W,s.D,60);if(mode==='survival'&&studs<setCost(SETS[setSel]))ok=false;
     const key=setSel+':'+setRot;if(key!==setGhostKey){setGhostKey=key;while(setGhost.children.length)setGhost.remove(setGhost.children[0]);
       for(const q of s.L){const m=new THREE.Mesh(brickGeo(q[3],q[4],q[5]),ghostMat);m.position.set(q[0],q[1]*PH,q[2]);setGhost.add(m);}}
     setGhost.position.set(ox,cy*PH,oz);setGhost.visible=true;ghostMat.color.set(ok?0x7dff9a:0xff4a4a);
@@ -947,11 +994,11 @@ const DIGDROP=[0,0,1,1,1,3,3,5,6,7,2,4,8];
 function act(btn){if(!aim)return;punchT=0.28;emote=null;
   if(btn===0){
     if(aim.enemy){const e=aim.enemy;const dx=e.pos.x-player.pos.x,dz=e.pos.z-player.pos.z,l=Math.hypot(dx,dz)||1;
-      if(l>8)return;faceToward(e.pos.x,e.pos.z);e.hp--;e.flash=0.18;e.kb.set(dx/l*13,0,dz/l*13);e.vel.y=6;sfx('hit');
+      if(l>8)return;faceToward(e.pos.x,e.pos.z);e.hp-=acc.easy?2:1;e.flash=0.18;e.kb.set(dx/l*13,0,dz/l*13);e.vel.y=6;sfx('hit');
       if(e.hp<=0)killBot(e,true);return;}
     if(aim.animal){const a=aim.animal;if(Math.hypot(a.pos.x-player.pos.x,a.pos.z-player.pos.z)>9)return;faceToward(a.pos.x,a.pos.z);petAnimal(a);return;}
     if(aim.vehicle){const v=aim.vehicle;removeVehicle(v);burst(v.pos.x,v.pos.y+1.5,v.pos.z,mats[C.yel],12);sfx('brk');
-      if(mode==='survival'){studs+=v.s.cost;renderBar();}toast(v.s.name+' picked up');return;}
+      if(mode==='survival'){studs+=setCost(v.s);renderBar();}toast(v.s.name+' picked up');return;}
     if(aim.tree){const T=aim.tree;faceToward(T.x+0.5,T.z+0.5);T.hp-=mode==='survival'?1:99;
       if(T.hp>0){T.shake=0.3;shaking.add(T);sfx('dig');const q=T.pieces[T.pieces.length-1];burst(q.x+q.w/2,(q.y+q.h)*PH,q.z+q.d/2,mats[q.c],5);return;}
       chopTree(T);return;}
@@ -963,9 +1010,9 @@ function act(btn){if(!aim)return;punchT=0.28;emote=null;
         if(mode==='survival'){const s=DIGDROP[Math.random()*DIGDROP.length|0];inv[s]++;studs++;renderBar();toast('Dug up a '+SHAPES[s][3]+' brick');}}}
     return;}
   if(btn===2){const p=aim.place;if(!p)return;
-    if(!p.ok){sfx('no');if(mode==='survival'){if(setSel>=0&&studs<SETS[setSel].cost)toast(`Need ${SETS[setSel].cost} studs. Dig or defeat bots to earn more.`);else if(setSel<0&&!inv[sel])toast('Out of that brick. Dig into the ground to find more.');}return;}
-    if(p.set&&SETS[setSel].veh){createVehicle(SETS[setSel],p.x+p.set.W/2,p.y*PH,p.z+p.set.D/2,-setRot*Math.PI/2);if(mode==='survival')studs-=SETS[setSel].cost;sfx('pop');toast(SETS[setSel].name+' ready! Walk up and press E to drive');}
-    else if(p.set){placeSet(p.set,p.x,p.y,p.z);faceToward(p.x+p.set.W/2,p.z+p.set.D/2);if(mode==='survival')studs-=SETS[setSel].cost;sfx('pop');burst(p.x+p.set.W/2,p.y*PH+1,p.z+p.set.D/2,mats[C.yel],14);toast(SETS[setSel].name+' built!');}
+    if(!p.ok){sfx('no');if(mode==='survival'){if(setSel>=0&&studs<setCost(SETS[setSel]))toast(`Need ${setCost(SETS[setSel])} studs. Dig or defeat bots to earn more.`);else if(setSel<0&&!inv[sel])toast('Out of that brick. Dig into the ground to find more.');}return;}
+    if(p.set&&SETS[setSel].veh){createVehicle(SETS[setSel],p.x+p.set.W/2,p.y*PH,p.z+p.set.D/2,-setRot*Math.PI/2);if(mode==='survival')studs-=setCost(SETS[setSel]);sfx('pop');toast(SETS[setSel].name+' ready! Walk up and press E to drive');}
+    else if(p.set){placeSet(p.set,p.x,p.y,p.z);faceToward(p.x+p.set.W/2,p.z+p.set.D/2);if(mode==='survival')studs-=setCost(SETS[setSel]);sfx('pop');burst(p.x+p.set.W/2,p.y*PH+1,p.z+p.set.D/2,mats[C.yel],14);toast(SETS[setSel].name+' built!');}
     else{addBrick(p.x,p.y,p.z,p.w,p.d,p.h,color);faceToward(p.x+p.w/2,p.z+p.d/2);if(mode==='survival')inv[sel]--;sfx('place');}
     renderBar();}}
 
@@ -979,24 +1026,24 @@ function spawnBot(){let x=0,z=0,ok=false;
 function killBot(e,reward){scene.remove(e.g);enemies.splice(enemies.indexOf(e),1);burst(e.pos.x,e.pos.y+1.5,e.pos.z,e.mat,12);
   if(reward){studs+=10;sfx('pop');toast('Brick bot defeated: +10 studs');}}
 function hurt(n,dx,dz){if(dead)return;player.hp=Math.max(0,player.hp-n);lastHurt=clock;player.kb.set(dx*11,0,dz*11);player.vel.y=6;sfx('hurt');
-  const h=$('hurt');h.style.transition='none';h.style.opacity=0.85;requestAnimationFrame(()=>{h.style.transition='opacity .5s';h.style.opacity=0;});
-  renderHearts();if(player.hp<=0)die('The brick bots got you. You lose half your studs.');}
+  const h=$('hurt');h.style.transition='none';h.style.opacity=acc.calm?0.35:0.85;caption('Ouch! You got hit');requestAnimationFrame(()=>{h.style.transition='opacity .5s';h.style.opacity=0;});
+  renderHearts();if(player.hp<=0)die('The brick bots got you.'+(acc.easy?' You keep all your studs.':' You lose half your studs.'));}
 function die(msg){dead=true;$('deadMsg').textContent=msg;$('dead').hidden=false;if(document.pointerLockElement)document.exitPointerLock();}
 function spawnPoint(){player.pos.set(0.5,Hc(0,0)*PH+0.05,0.5);unstick(player);player.vel.set(0,0,0);visY=player.pos.y;}
-function respawn(){dead=false;$('dead').hidden=true;player.hp=10;studs=Math.floor(studs/2);spawnPoint();
+function respawn(){dead=false;$('dead').hidden=true;player.hp=10;if(!acc.easy)studs=Math.floor(studs/2);spawnPoint();
   for(const e of[...enemies])killBot(e,false);renderHearts();renderBar();tryLock();}
 function updEnemies(dt){const night=sunElev<-0.05;
-  if(night&&enemies.length<3+Math.min(day,6)){spawnT-=dt;if(spawnT<=0){spawnT=5+Math.random()*5;spawnBot();}}
+  if(night&&enemies.length<(acc.easy?2:3+Math.min(day,6))){spawnT-=dt;if(spawnT<=0){spawnT=(acc.easy?12:5)+Math.random()*5;spawnBot();}}
   for(const e of[...enemies]){const dx=player.pos.x-e.pos.x,dz=player.pos.z-e.pos.z,dist=Math.hypot(dx,dz)||1;
     const sp=dist>1.8?4.4:0;let ux=dx/dist,uz=dz/dist;if(e.sideT>0){e.sideT-=dt;const t=ux;ux=-uz*e.sideD;uz=t*e.sideD;}
     e.vel.x=ux*sp+e.kb.x;e.vel.z=uz*sp+e.kb.z;e.kb.multiplyScalar(Math.exp(-dt*7));
     if(step(e,dt)){if(e.onGround)e.vel.y=10.5;e.stuck=(e.stuck||0)+dt;if(e.stuck>0.9){e.stuck=0;e.sideT=1.3;e.sideD=Math.random()<0.5?1:-1;}}else e.stuck=Math.max(0,(e.stuck||0)-dt);
     e.g.position.copy(e.pos);e.g.rotation.y=Math.atan2(dx,dz);e.ph+=dt*9;const s=Math.sin(e.ph)*0.6;e.legs[0].rotation.x=s;e.legs[1].rotation.x=-s;
     if(e.flash>0){e.flash-=dt;e.mat.emissive.setRGB(e.flash>0?0.9:0,0,0);}
-    if(dist<2.3&&Math.abs(player.pos.y-e.pos.y)<3&&clock-e.lastAtk>1){e.lastAtk=clock;hurt(1,dx/dist,dz/dist);}
+    if(dist<2.3&&Math.abs(player.pos.y-e.pos.y)<3&&clock-e.lastAtk>(acc.easy?2.2:1)){e.lastAtk=clock;hurt(1,dx/dist,dz/dist);}
     if(!night){e.burn-=dt;if(e.burn<=0){killBot(e,false);continue;}}
     if(e.pos.y<-10)killBot(e,false);}
-  if(player.hp<10&&clock-lastHurt>6){regenT+=dt;if(regenT>3){regenT=0;player.hp++;renderHearts();}}}
+  if(player.hp<10&&clock-lastHurt>(acc.easy?3:6)){regenT+=dt;if(regenT>(acc.easy?1.5:3)){regenT=0;player.hp++;renderHearts();}}}
 
 /* ---------- sky & lighting ---------- */
 const TOPD=lin('#2f7fd8'),HORD=lin('#cfe8ff'),TOPN=lin('#050b1e'),HORN=lin('#0f1c3c'),HORK=lin('#ff9c66'),SUNC=lin('#fff2dc'),DUSKSUN=lin('#ffb072'),MOONC=lin('#9fb4ff');
@@ -1083,21 +1130,22 @@ function animate(dt,spd,amt){const P=player,f=fig,t=clock,T={...J0};const moving
 /* ---------- main update ---------- */
 const lerpA=(a,b,t)=>a+wrap(b-a)*t;
 function update(dt){const P=player,k=keys;clock+=dt;if(driving){driveUpdate(dt);return;}
-  const fw=(k.KeyW||k.ArrowUp?1:0)-(k.KeyS||k.ArrowDown?1:0),st=(k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0);
+  const ar=!acc.arrows,fw=(k.KeyW||ar&&k.ArrowUp?1:0)-(k.KeyS||ar&&k.ArrowDown?1:0),st=(k.KeyD||ar&&k.ArrowRight?1:0)-(k.KeyA||ar&&k.ArrowLeft?1:0);
+  if(acc.arrows){const lx=(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),ly=(k.ArrowDown?1:0)-(k.ArrowUp?1:0);if(lx||ly)look(lx*dt*800,ly*dt*480*(acc.invert?-1:1));}
   const sy=Math.sin(yaw),cyw=Math.cos(yaw);let mx=-sy*fw+cyw*st,mz=-cyw*fw-sy*st;const ml=Math.hypot(mx,mz);if(ml){mx/=ml;mz/=ml;}
-  let sp=fly?20:(k.ShiftLeft||k.ShiftRight?12:7);if(!fly&&P.pos.y<WY-0.3)sp*=0.6;
+  let sp=fly?20:((!!(k.ShiftLeft||k.ShiftRight))!==acc.run?12:7);if(!fly&&P.pos.y<WY-0.3)sp*=0.6;
   const a=Math.min(1,dt*(P.onGround||fly?14:5));P.vel.x+=(mx*sp-P.vel.x)*a;P.vel.z+=(mz*sp-P.vel.z)*a;
   if(fly)P.vel.y=((k.Space?1:0)-(k.KeyC||k.ControlLeft?1:0))*13;
   else{if(jumpReq)jumpBuf=0.15;else jumpBuf-=dt;if(P.onGround)coyote=0.12;else coyote-=dt;
     if((jumpBuf>0||k.Space)&&(P.onGround||coyote>0)&&jumps===0){P.vel.y=12;P.onGround=false;jumps=1;jumpBuf=0;coyote=0;squash=-0.12;sfx('jump');emote=null;}
-    else if(jumpReq&&!P.onGround&&jumps<2){P.vel.y=11.5;jumps=2;flipT=0.5;sfx('flip');}
+    else if(jumpReq&&!P.onGround&&jumps<2){P.vel.y=11.5;jumps=2;flipT=acc.calm?0:0.5;sfx('flip');}
     if(!k.Space&&jumps===1&&P.vel.y>0)P.vel.y-=26*dt;}
   jumpReq=false;
   const vyB=P.vel.y,wasG=P.onGround;
   P.vel.x+=P.kb.x;P.vel.z+=P.kb.z;step(P,dt,fly);P.vel.x-=P.kb.x;P.vel.z-=P.kb.z;P.kb.multiplyScalar(Math.exp(-dt*8));
   if(P.onGround){jumps=0;if(!wasG&&vyB<-8){squash=Math.min(0.3,-vyB*0.012);sfx('land');}}
   if(flipT>0)flipT=Math.max(0,flipT-dt);
-  if(P.pos.y<-9){if(mode==='survival'){P.hp=Math.max(0,P.hp-3);renderHearts();if(P.hp<=0){die('You fell off the edge of the world!');return;}}spawnPoint();toast('Back to the middle of the world');}
+  if(P.pos.y<-9){if(mode==='survival'&&!acc.easy){P.hp=Math.max(0,P.hp-3);renderHearts();if(P.hp<=0){die('You fell off the edge of the world!');return;}}spawnPoint();toast('Back to the middle of the world');}
   if(ml)face=Math.atan2(mx,mz);
   const f=fig,prev=f.g.rotation.y;f.g.rotation.y=lerpA(prev,face,1-Math.exp(-dt*12));turnRate=wrap(f.g.rotation.y-prev)/Math.max(dt,1e-4);
   visY+=(P.pos.y-visY)*Math.min(1,dt*16);f.g.position.set(P.pos.x,visY,P.pos.z);f.g.visible=!firstPerson;
@@ -1136,7 +1184,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(0.05,(now-last)
   if(playing){if(!paused&&!panelOpen&&!dead)update(dt);updAim();infoT+=dt;if(infoT>0.3){infoT=0;renderInfo();}
     fpsN++;fpsT+=dt;if(fpsT>4){if(hiQ&&fpsN/fpsT<28&&!warned){warned=true;toast('Running slowly? Press G for faster graphics');}fpsN=0;fpsT=0;}}
   else idle(dt);
-  updTrees(dt);updDevices(dt);updLights(dt);updHint();updParts(dt);updSky(dt);draw();}
+  updTrees(dt);updDevices(dt);updLights(dt);updHint();if(playing&&!paused)updCaptions(dt);updParts(dt);updSky(dt);draw();}
 
 
 /* ---------- devices: computer screens, shop signs, traffic lights ---------- */
@@ -1282,7 +1330,7 @@ function moveVeh(v,dt){const h=v.heading,c=Math.cos(h),s=Math.sin(h),fx=-s,fz=-c
   v.pitch+=(cl(Math.atan2(front-back,wb))-v.pitch)*Math.min(1,dt*8);v.roll+=(cl(Math.atan2((r-l)/(n/2),v.W))-v.roll)*Math.min(1,dt*8);
   if(v.pos.y<-10){v.pos.set(0.5,Hc(0,0)*PH+0.5,0.5);v.speed=0;v.vy=0;}
   for(const w of v.wheels){w.spin.rotation.x-=v.speed*dt/w.r;if(w.front)w.piv.rotation.y=v.steer;}
-  const on=Math.sin(clock*9)>0;v.beacons.forEach((m,i)=>{m.material.emissiveIntensity=v.siren?(((i%2===0)===on)?4:0.1):0.15;});
+  const on=Math.sin(clock*(acc.calm?2.2:9))>0;v.beacons.forEach((m,i)=>{m.material.emissiveIntensity=v.siren?(((i%2===0)===on)?(acc.calm?2:4):0.1):0.15;});
   if(Math.abs(v.speed)>5){const rr=Math.max(v.W,v.D)/2;
     for(const e of[...enemies]){const d=Math.hypot(e.pos.x-v.pos.x,e.pos.z-v.pos.z);if(d<rr+0.6&&Math.abs(e.pos.y-v.pos.y)<3&&clock-(e.lastCar||-9)>0.6){e.lastCar=clock;e.hp-=2;e.flash=0.2;e.kb.set(fx*14,0,fz*14);e.vel.y=8;sfx('hit');if(e.hp<=0)killBot(e,true);}}
     for(const a of animals){const d=Math.hypot(a.pos.x-v.pos.x,a.pos.z-v.pos.z);if(d<rr+0.5&&Math.abs(a.pos.y-v.pos.y)<3){const k=1/(d||1);a.kb.set((a.pos.x-v.pos.x)*k*9,0,(a.pos.z-v.pos.z)*k*9);if(a.onGround)a.vel.y=6;a.flee=2;}}}
@@ -1319,6 +1367,33 @@ function updHint(){const el=$('hint');if(!el)return;let t='';
     else{const u=useTarget();if(u&&u.v)t='Press E to drive the '+u.v.s.name.toLowerCase();else if(u)t='Press E to use the computer';}}
   if(el.textContent!==t)el.textContent=t;}
 
+/* ---------- accessibility settings ---------- */
+const ACC_DEF={easy:false,arrows:false,run:false,calm:false,captions:false,cross:false,names:true,invert:false,ui:1,sens:1,fov:58};
+const acc={...ACC_DEF};try{Object.assign(acc,JSON.parse(localStorage.getItem('brickworld-access')||'{}'));}catch(e){}
+let accOpen=false,accPanel=false;
+function applyAcc(){document.documentElement.style.setProperty('--ui',acc.ui);document.body.classList.toggle('bigcross',acc.cross);
+  camera.fov=acc.fov;camera.updateProjectionMatrix();
+  for(const el of document.querySelectorAll('#access [data-a]')){const k=el.dataset.a;if(el.type==='checkbox')el.checked=!!acc[k];else el.value=String(acc[k]);}
+  $('accSensV').textContent=acc.sens.toFixed(1)+'x';$('accFovV').textContent=acc.fov+'°';
+  try{localStorage.setItem('brickworld-access',JSON.stringify(acc));}catch(e){}
+  if(playing){renderBar();buildSetGrid();}}
+$('access').addEventListener('input',e=>{const el=e.target,k=el.dataset&&el.dataset.a;if(!k)return;acc[k]=el.type==='checkbox'?el.checked:parseFloat(el.value);applyAcc();});
+$('accReset').onclick=()=>{Object.assign(acc,ACC_DEF);applyAcc();};
+$('accDone').onclick=()=>closeAccess();
+function openAccess(){accOpen=true;$('access').hidden=false;if(playing&&!paused&&!panelOpen){panelOpen=true;accPanel=true;if(document.pointerLockElement)document.exitPointerLock();}
+  setTimeout(()=>{const f=$('access').querySelector('input');if(f)f.focus();},30);}
+function closeAccess(){accOpen=false;$('access').hidden=true;if(accPanel){accPanel=false;panelOpen=false;tryLock();}}
+const setCost=s=>acc.easy?Math.ceil(s.cost/2):s.cost;
+// captions: short text for sounds that matter, for players who can't hear them
+let capT=0;function caption(t){if(!acc.captions)return;const el=$('cap');el.textContent=t;el.classList.add('show');clearTimeout(capT);capT=setTimeout(()=>el.classList.remove('show'),2600);}
+function dirWord(x,z){const rel=wrap(Math.atan2(x-player.pos.x,z-player.pos.z)-Math.atan2(-Math.sin(yaw),-Math.cos(yaw)));
+  return Math.abs(rel)<Math.PI/4?'ahead':Math.abs(rel)>Math.PI*3/4?'behind you':rel<0?'on your right':'on your left';}
+let botCapT=0,wasNight=false;
+function updCaptions(dt){if(!acc.captions||mode!=='survival')return;const night=sunElev<-0.05;
+  if(night&&!wasNight)caption('Night is falling: brick bots are coming out');wasNight=night;
+  botCapT-=dt;if(botCapT>0)return;let best=null,bd=26;for(const e of enemies){const d=Math.hypot(e.pos.x-player.pos.x,e.pos.z-player.pos.z);if(d<bd){bd=d;best=e;}}
+  if(best){caption('Brick bot '+dirWord(best.pos.x,best.pos.z)+(bd<8?', very close!':''));botCapT=bd<8?1.5:3.5;}}
+
 /* ---------- save / load ---------- */
 const SKEY=m=>'brickworld-v2-'+m;
 function save(){if(!mode||!playing)return;try{localStorage.setItem(SKEY(mode),JSON.stringify({seed,mods,b:[...bricks].map(b=>b.dev?[b.x,b.y,b.z,b.w,b.d,b.h,b.c,b.dev]:[b.x,b.y,b.z,b.w,b.d,b.h,b.c]),cut:[...cut],veh:vehicles.map(v=>[v.id,+v.pos.x.toFixed(2),+v.pos.y.toFixed(2),+v.pos.z.toFixed(2),+v.heading.toFixed(3)]),p:[player.pos.x,player.pos.y,player.pos.z],inv,studs,time,day,hp:player.hp}));}catch(e){}}
@@ -1354,7 +1429,7 @@ function makeThumbs(){try{const r2=new THREE.WebGLRenderer({antialias:true,alpha
   r2.dispose();r2.forceContextLoss&&r2.forceContextLoss();}catch(e){}}
 function buildSetGrid(){const surv=mode==='survival';
   $('setsSub').textContent=surv?`Sets cost studs. You have ${studs}. Pick one, then right-click to build it. Press R to rotate.`:'Pick a set, then right-click on the ground to drop it in. Press R to rotate it.';
-  $('setGrid').innerHTML=SETS.map((s,i)=>`<button class="card ${surv&&studs<s.cost?'no':''}" data-s="${i}">${thumbs[i]?`<img src="${thumbs[i]}" alt="">`:''}<b>${s.name}</b><span>${s.theme} · ${s.n} bricks${surv?' · '+s.cost+' studs':''}</span></button>`).join('');}
+  $('setGrid').innerHTML=SETS.map((s,i)=>`<button class="card ${surv&&studs<setCost(s)?'no':''}" data-s="${i}">${thumbs[i]?`<img src="${thumbs[i]}" alt="">`:''}<b>${s.name}</b><span>${s.theme} · ${s.n} bricks${surv?' · '+setCost(s)+' studs':''}</span></button>`).join('');}
 $('setGrid').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;setSel=+c.dataset.s;setRot=0;setCache=null;setGhostKey='';renderBar();closeSets();toast('Right-click to place '+SETS[setSel].name);});
 
 /* ---------- menu wiring ---------- */
@@ -1369,12 +1444,12 @@ $('openSets').onclick=()=>{setPause(false);openSets();};
 $('closeSets').onclick=closeSets;
 $('newWorld').onclick=()=>{setPause(false);startGame(mode,true);};
 $('toMenu').onclick=()=>{if(driving)exitVehicle(true);if(pcCur)closePC();save();playing=false;paused=false;$('pause').hidden=true;$('hud').hidden=true;$('menu').hidden=false;for(const e of[...enemies])killBot(e,false);};
-$('respawn').onclick=respawn;
+$('respawn').onclick=respawn;$('accBtn').onclick=openAccess;$('accBtn2').onclick=openAccess;
 addEventListener('pagehide',save);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(composer){composer.setSize(innerWidth,innerHeight);}});
 
 /* ---------- boot ---------- */
-renderPickers();rebuildFig();loadWorld(4242,null);fig.g.position.set(0.5,Hc(0,0)*PH,0.5);
+applyAcc();renderPickers();rebuildFig();loadWorld(4242,null);fig.g.position.set(0.5,Hc(0,0)*PH,0.5);
 initPost();setQuality(true);makeThumbs();
 $('load').remove();requestAnimationFrame(loop);
 }
