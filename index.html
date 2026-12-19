@@ -84,6 +84,10 @@ label.fresh input{width:20px;height:20px}
 .card img{width:100%;aspect-ratio:24/17;border-radius:9px;background:linear-gradient(#cfe9ff,#e9f6ff);display:block}
 .card b{display:block;font-size:16px;margin-top:6px}.card span{font-size:13px;opacity:.75}
 .card.no{opacity:.5}
+.cardw{position:relative;display:grid}.card{width:100%}
+.del{position:absolute;top:14px;right:14px;border:0;border-radius:9px;background:#2c3440;color:#fff;font-size:13px;font-weight:600;padding:6px 10px;min-height:32px}
+.del[data-armed]{background:#d01012}
+.tip{background:#fff8;border-radius:14px;padding:12px 14px;font-size:14px;align-content:start;gap:4px}.tip b{font-size:16px}
 .card:hover{transform:translateY(-2px)}
 .stack{display:grid;gap:12px}
 #hud>*,.ov>*{zoom:var(--ui,1)}
@@ -119,6 +123,7 @@ body.bigcross #cross:after{top:20px;left:2px;height:6px;width:42px;box-shadow:0 
     <div><b>Q / E</b>change colour</div>
     <div><b>E</b>drive a car · use a computer</div>
     <div><b>R</b>rotate · <b style="min-width:0">B</b> sets</div>
+    <div><b>N</b>save a build as a set</div>
     <div><b>X / Z</b>wave / dance</div>
     <div><b>V</b>1st / 3rd person · <b style="min-width:0">G</b> graphics</div>
     <div id="helpC"><b>F</b>fly (C down) · <b style="min-width:0">T</b> day/night</div>
@@ -146,7 +151,7 @@ body.bigcross #cross:after{top:20px;left:2px;height:6px;width:42px;box-shadow:0 
     <div class="keys">
       <div><b>W A S D</b>walk</div><div><b>Space</b>jump, flip</div><div><b>Shift</b>run</div><div><b>Mouse</b>look</div>
       <div><b>Left click</b>break, dig, chop, pet</div><div><b>Right click</b>place</div><div><b>J / K</b>break / place</div><div><b>1–9</b>brick type</div><div><b>Q / E</b>colour</div>
-      <div><b>R</b>rotate, siren</div><div><b>B</b>sets catalog</div><div><b>E</b>drive, use computer</div><div><b>X / Z</b>wave / dance</div><div><b>G</b>graphics</div>
+      <div><b>R</b>rotate, siren</div><div><b>B</b>sets catalog</div><div><b>N</b>save build as set</div><div><b>E</b>drive, use computer</div><div><b>X / Z</b>wave / dance</div><div><b>G</b>graphics</div>
     </div>
     <p class="note">Click the game to capture the mouse. No mouse, or clicking is hard? Turn on <b>Play without a mouse</b> in Accessibility, or press J to break and K to place.</p>
   </div>
@@ -205,6 +210,16 @@ body.bigcross #cross:after{top:20px;left:2px;height:6px;width:42px;box-shadow:0 
       <button class="big dark" id="accReset" style="flex:0 1 200px">Reset to default</button>
       <button class="big blue" id="accDone" style="flex:0 1 200px">Done</button>
     </div>
+  </div>
+</div>
+<div id="saveSet" class="ov" hidden>
+  <div class="panel stack" role="dialog" aria-labelledby="saveTitle" style="width:min(480px,100%)">
+    <h2 id="saveTitle" style="margin:0">Save as a set</h2>
+    <img id="saveImg" alt="Preview of the build you are saving" style="width:100%;aspect-ratio:24/17;border-radius:12px;background:linear-gradient(#cfe9ff,#e9f6ff)">
+    <p class="sub" id="saveInfo" style="margin:0"></p>
+    <label for="saveName" style="font-weight:600;margin-bottom:-6px">Name</label>
+    <input id="saveName" maxlength="40" autocomplete="off" style="font:inherit;font-size:18px;padding:10px 12px;border-radius:10px;border:2px solid #1b1b1b">
+    <div class="row" style="margin:0"><button class="big dark" id="saveNo">Cancel<small>Esc</small></button><button class="big blue" id="saveYes">Save set<small>Enter</small></button></div>
   </div>
 </div>
 <div id="sets" class="ov" hidden>
@@ -914,7 +929,7 @@ addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;
 addEventListener('mouseup',()=>{if(down&&down.m<=4&&!locked)act(down.b);down=null;});
 function look(dx,dy){lastLook=clock;yaw-=dx*0.0026*acc.sens;pitch+=dy*0.0022*acc.sens*(acc.invert?-1:1);const lo=firstPerson?-1.45:-0.35,hi=firstPerson?1.45:1.25;pitch=Math.max(lo,Math.min(hi,pitch));}
 cv.addEventListener('wheel',e=>{if(!playing)return;e.preventDefault();sel=(sel+(e.deltaY>0?1:-1)+SHAPES.length)%SHAPES.length;setSel=-1;renderBar();},{passive:false});
-addEventListener('keydown',e=>{if(pcCur){if(e.code==='Escape')closePC();return;}if(accOpen){if(e.code==='Escape')closeAccess();return;}keys[e.code]=true;if(['Space','Tab','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
+addEventListener('keydown',e=>{if(pcCur){if(e.code==='Escape')closePC();return;}if(accOpen){if(e.code==='Escape')closeAccess();return;}if(saveOpen){if(e.code==='Escape')endSaveSet();if(e.code==='Enter')confirmSaveSet();return;}keys[e.code]=true;if(['Space','Tab','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
   if(!playing||dead)return;
   if(e.code==='Escape'){if(panelOpen)closeSets();else if(!lockOK)setPause(!paused);return;}
   if(paused||panelOpen){if(e.code==='KeyB'&&panelOpen)closeSets();return;}
@@ -922,6 +937,7 @@ addEventListener('keydown',e=>{if(pcCur){if(e.code==='Escape')closePC();return;}
     if(e.code==='KeyR'&&driving.s.veh.siren){driving.siren=!driving.siren;setSirenSound(driving.siren);caption(driving.siren?'Siren on':'Siren off');}
     if(e.code==='KeyV'){firstPerson=!firstPerson;pitch=firstPerson?0:0.3;}if(e.code==='KeyH')help.hidden=!help.hidden;if(e.code==='KeyG'){setQuality(!hiQ);toast(hiQ?'Graphics: high':'Graphics: fast');}return;}
   if(e.code==='Space'&&!e.repeat)jumpReq=true;
+  if(e.code==='KeyN'&&!e.repeat){startSaveSet();return;}
   if((e.code==='KeyJ'||e.code==='KeyK')&&!e.repeat){initAudio();updAim();act(e.code==='KeyJ'?0:2);}
   const d=e.code.match(/^Digit([1-9])$/);if(d){sel=+d[1]-1;setSel=-1;renderBar();}
   if(e.code==='KeyQ'){color=(color+COLORS.length-1)%COLORS.length;renderBar();if(acc.names)toast(COLORS[color][0]);}
@@ -1394,6 +1410,39 @@ function updCaptions(dt){if(!acc.captions||mode!=='survival')return;const night=
   botCapT-=dt;if(botCapT>0)return;let best=null,bd=26;for(const e of enemies){const d=Math.hypot(e.pos.x-player.pos.x,e.pos.z-player.pos.z);if(d<bd){bd=d;best=e;}}
   if(best){caption('Brick bot '+dirWord(best.pos.x,best.pos.z)+(bd<8?', very close!':''));botCapT=bd<8?1.5:3.5;}}
 
+/* ---------- my sets: save your own builds into the catalog ---------- */
+const MYKEY='brickworld-mysets',MAXSET=4000;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function mySet(m){const data=norm(m.L);return{id:m.id,name:m.name,theme:'My sets',mine:true,data,n:data.L.length,cost:Math.ceil(data.L.length/2)};}
+function loadMySets(){let a=[];try{a=JSON.parse(localStorage.getItem(MYKEY)||'[]');}catch(e){}
+  if(!Array.isArray(a))return;for(const m of a.reverse())if(m&&m.id&&Array.isArray(m.L)&&m.L.length)SETS.unshift(mySet(m));}
+function storeMySets(){const a=SETS.filter(s=>s.mine).map(s=>({id:s.id,name:s.name,L:s.data.L}));try{localStorage.setItem(MYKEY,JSON.stringify(a));return true;}catch(e){return false;}}
+// every brick touching the one you point at, and everything touching those (face to face, any side)
+function connectedBuild(start){const seen=new Set([start]),q=[start];
+  while(q.length&&seen.size<MAXSET){const b=q.pop();
+    for(let i=b.x-1;i<=b.x+b.w;i++)for(let j=b.z-1;j<=b.z+b.d;j++)for(let l=b.y-1;l<=b.y+b.h;l++){
+      const ox=i<b.x||i>=b.x+b.w,oz=j<b.z||j>=b.z+b.d,oy=l<b.y||l>=b.y+b.h;if(ox+oz+oy!==1)continue;
+      const n=occ.get(K(i,l,j));if(n&&bricks.has(n)&&!seen.has(n)){seen.add(n);q.push(n);}}}
+  return[...seen];}
+let pendingSet=null,saveOpen=false;
+function startSaveSet(){updAim();const b=aim&&aim.brick;
+  if(!b){sfx('no');toast('Point at something you built, then press N to save it as a set');return;}
+  const list=connectedBuild(b);let minY=1e9;for(const q of list)minY=Math.min(minY,q.y);
+  const L=list.map(q=>{const r=[q.x,q.y-minY,q.z,q.w,q.d,q.h,q.c];if(q.dev)r.push(q.dev);return r;});
+  pendingSet=mySet({id:'my-'+Date.now().toString(36),name:'',L});renderThumbs([pendingSet]);
+  $('saveImg').src=pendingSet.thumb||'';
+  $('saveInfo').textContent=`${pendingSet.n} bricks · ${pendingSet.data.W} × ${pendingSet.data.D} studs`+(list.length>=MAXSET?' · very big, so only part of it was saved':'');
+  $('saveName').value='My build '+(SETS.filter(s=>s.mine).length+1);
+  saveOpen=true;panelOpen=true;$('saveSet').hidden=false;if(document.pointerLockElement)document.exitPointerLock();
+  setTimeout(()=>{$('saveName').focus();$('saveName').select();},30);}
+function endSaveSet(){saveOpen=false;pendingSet=null;$('saveSet').hidden=true;panelOpen=false;tryLock();}
+function confirmSaveSet(){const s=pendingSet;if(!s)return;s.name=($('saveName').value.trim()||'My build').slice(0,40);
+  SETS.unshift(s);if(!storeMySets()){SETS.shift();sfx('no');toast('No room left to save this set. Delete an old one in My sets first.');return;}
+  setSel=-1;setCache=null;setGhostKey='';renderBar();buildSetGrid();sfx('pop');toast(s.name+' saved! Find it in the sets catalog (B)');endSaveSet();}
+function deleteMySet(id){const i=SETS.findIndex(s=>s.id===id);if(i<0)return;const s=SETS.splice(i,1)[0];storeMySets();
+  setSel=-1;setCache=null;setGhostKey='';renderBar();buildSetGrid();toast(s.name+' deleted');}
+$('saveYes').onclick=confirmSaveSet;$('saveNo').onclick=endSaveSet;
+
 /* ---------- save / load ---------- */
 const SKEY=m=>'brickworld-v2-'+m;
 function save(){if(!mode||!playing)return;try{localStorage.setItem(SKEY(mode),JSON.stringify({seed,mods,b:[...bricks].map(b=>b.dev?[b.x,b.y,b.z,b.w,b.d,b.h,b.c,b.dev]:[b.x,b.y,b.z,b.w,b.d,b.h,b.c]),cut:[...cut],veh:vehicles.map(v=>[v.id,+v.pos.x.toFixed(2),+v.pos.y.toFixed(2),+v.pos.z.toFixed(2),+v.heading.toFixed(3)]),p:[player.pos.x,player.pos.y,player.pos.z],inv,studs,time,day,hp:player.hp}));}catch(e){}}
@@ -1418,19 +1467,23 @@ function openSets(){panelOpen=true;buildSetGrid();$('sets').hidden=false;if(docu
 function closeSets(){panelOpen=false;$('sets').hidden=true;tryLock();}
 
 /* ---------- set thumbnails ---------- */
-const thumbs=[];
-function makeThumbs(){try{const r2=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r2.setSize(240,170);r2.outputEncoding=THREE.sRGBEncoding;r2.toneMapping=THREE.ACESFilmicToneMapping;
+function makeThumbs(){renderThumbs(SETS);}
+function renderThumbs(list){try{const r2=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r2.setSize(240,170);r2.outputEncoding=THREE.sRGBEncoding;r2.toneMapping=THREE.ACESFilmicToneMapping;
   const s2=new THREE.Scene();s2.environment=scene.environment;s2.add(new THREE.HemisphereLight(0xffffff,0x667755,0.8));const dl=new THREE.DirectionalLight(0xffffff,1.6);dl.position.set(6,10,8);s2.add(dl);
   const c2=new THREE.PerspectiveCamera(32,240/170,0.1,800);
-  for(const s of SETS){const g=new THREE.Group();let H=0;for(const q of s.data.L){const m=new THREE.Mesh(brickGeo(q[3],q[4],q[5]),mats[q[6]]);m.position.set(q[0],q[1]*PH,q[2]);g.add(m);H=Math.max(H,(q[1]+q[5])*PH);}
+  for(const s of list){const g=new THREE.Group();let H=0;for(const q of s.data.L){const m=new THREE.Mesh(brickGeo(q[3],q[4],q[5]),mats[q[6]]);m.position.set(q[0],q[1]*PH,q[2]);g.add(m);H=Math.max(H,(q[1]+q[5])*PH);}
     if(s.veh)g.add(vehExtras(s).g);
     s2.add(g);const cx=s.data.W/2,cz=s.data.D/2,R=Math.max(s.data.W,s.data.D,H);
-    c2.position.set(cx+R*1.5,H*0.55+R*1.0,cz+R*1.9);c2.lookAt(cx,H*0.42,cz);r2.render(s2,c2);thumbs.push(r2.domElement.toDataURL());s2.remove(g);}
+    c2.position.set(cx+R*1.5,H*0.55+R*1.0,cz+R*1.9);c2.lookAt(cx,H*0.42,cz);r2.render(s2,c2);s.thumb=r2.domElement.toDataURL();s2.remove(g);}
   r2.dispose();r2.forceContextLoss&&r2.forceContextLoss();}catch(e){}}
 function buildSetGrid(){const surv=mode==='survival';
-  $('setsSub').textContent=surv?`Sets cost studs. You have ${studs}. Pick one, then right-click to build it. Press R to rotate.`:'Pick a set, then right-click on the ground to drop it in. Press R to rotate it.';
-  $('setGrid').innerHTML=SETS.map((s,i)=>`<button class="card ${surv&&studs<setCost(s)?'no':''}" data-s="${i}">${thumbs[i]?`<img src="${thumbs[i]}" alt="">`:''}<b>${s.name}</b><span>${s.theme} · ${s.n} bricks${surv?' · '+setCost(s)+' studs':''}</span></button>`).join('');}
-$('setGrid').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;setSel=+c.dataset.s;setRot=0;setCache=null;setGhostKey='';renderBar();closeSets();toast('Right-click to place '+SETS[setSel].name);});
+  $('setsSub').textContent=surv?`Sets cost studs. You have ${studs}. Pick one, then right-click to build it. Press R to rotate.`:'Pick a set, then right-click on the ground to drop it in. Press R to rotate it. Press N while pointing at your own build to save it here.';
+  $('setGrid').innerHTML=(SETS.some(s=>s.mine)?'':`<div class="cardw tip"><b>Save your own sets</b><span>Point at something you built and press <b>N</b>. It shows up here as one of My sets, so you can place copies of it. Rebuild a real set you own from its instructions and save it!</span></div>`)+
+    SETS.map((s,i)=>`<div class="cardw"><button class="card ${surv&&studs<setCost(s)?'no':''}" data-s="${i}">${s.thumb?`<img src="${s.thumb}" alt="">`:''}<b>${esc(s.name)}</b><span>${s.theme} · ${s.n} bricks${surv?' · '+setCost(s)+' studs':''}</span></button>`+
+      (s.mine?`<button class="del" data-del="${s.id}" aria-label="Delete ${esc(s.name)}">Delete</button>`:'')+'</div>').join('');}
+$('setGrid').addEventListener('click',e=>{const d=e.target.closest('.del');
+  if(d){if(d.dataset.armed)deleteMySet(d.dataset.del);else{d.dataset.armed=1;d.textContent='Sure? Click again';setTimeout(()=>{if(d.isConnected){delete d.dataset.armed;d.textContent='Delete';}},3000);}return;}
+  const c=e.target.closest('.card');if(!c)return;setSel=+c.dataset.s;setRot=0;setCache=null;setGhostKey='';renderBar();closeSets();toast('Right-click to place '+SETS[setSel].name);});
 
 /* ---------- menu wiring ---------- */
 function renderPickers(){$('skinPick').innerHTML=SKINS.map((c,i)=>`<button class="pick ${i===skinSel?'on':''}" data-k="${i}" aria-label="Skin tone ${i+1}" style="background:${c}"></button>`).join('');
@@ -1450,7 +1503,7 @@ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 
 /* ---------- boot ---------- */
 applyAcc();renderPickers();rebuildFig();loadWorld(4242,null);fig.g.position.set(0.5,Hc(0,0)*PH,0.5);
-initPost();setQuality(true);makeThumbs();
+initPost();setQuality(true);loadMySets();makeThumbs();
 $('load').remove();requestAnimationFrame(loop);
 }
 </script>
