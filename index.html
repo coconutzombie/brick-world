@@ -219,6 +219,7 @@ body.bigcross #cross:after{top:20px;left:2px;height:6px;width:42px;box-shadow:0 
     <p class="sub" id="saveInfo" style="margin:0"></p>
     <label for="saveName" style="font-weight:600;margin-bottom:-6px">Name</label>
     <input id="saveName" maxlength="40" autocomplete="off" style="font:inherit;font-size:18px;padding:10px 12px;border-radius:10px;border:2px solid #1b1b1b">
+    <label class="fresh" style="margin:0"><input type="checkbox" id="saveVeh"> It's a car or truck: make it drivable (adds wheels and a seat)</label>
     <div class="row" style="margin:0"><button class="big dark" id="saveNo">Cancel<small>Esc</small></button><button class="big blue" id="saveYes">Save set<small>Enter</small></button></div>
   </div>
 </div>
@@ -465,14 +466,34 @@ function getTpl(id){if(treeTpl[id])return treeTpl[id];const type=id/3|0,v=id%3,r
   if(type===4){L.push([0,0,0,1,1,1,C.grn],[0,1,0,1,1,1,[C.red,C.yel,C.wht][v]]);top=2;}
   let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of L){x0=Math.min(x0,q[0]);z0=Math.min(z0,q[2]);x1=Math.max(x1,q[0]+q[3]-1);z1=Math.max(z1,q[2]+q[4]-1);}
   return treeTpl[id]={id,type,L,x0,x1,z0,z1,top,hp:type===4?1:type===3?2:3,hi:null,lo:null};}
-// one merged, vertex-coloured geometry per template and detail level: hi = rounded bricks + studs, mid = boxes + simple studs, lo = boxes
-function treeGeo(L,lvl){const hi=lvl==='hi',studs=lvl!=='lo';const pos=[],nor=[],col=[];const filled=new Set();
-  for(const q of L)for(let i=0;i<q[3];i++)for(let k=0;k<q[4];k++)for(let l=0;l<q[5];l++)filled.add((q[0]+i)+','+(q[1]+l)+','+(q[2]+k));
-  const add=(g0,c)=>{const g=g0.index?g0.toNonIndexed():g0;const p=g.attributes.position.array,n=g.attributes.normal.array;
+// one merged, vertex-coloured geometry per template and detail level. Trees and plants are smooth moulded plastic pieces
+// (trunk, lumpy crown, stacked cones, flower heads); the brick list L only describes the space they take up for collisions.
+function treeGeo(tp,lvl){const sg=lvl==='hi'?20:lvl==='mid'?11:6,pos=[],nor=[],col=[],r=rng(tp.id*7+3);
+  const add=(g0,hex)=>{const g=g0.index?g0.toNonIndexed():g0;const c=lin(hex),p=g.attributes.position.array,n=g.attributes.normal.array;
     for(let i=0;i<p.length;i++){pos.push(p[i]);nor.push(n[i]);}for(let i=0;i<p.length/3;i++)col.push(c.r,c.g,c.b);};
-  for(const q of L){const H=q[5]*PH-0.01,c=lin(COLORS[q[6]][1]);
-    const b=hi?rbox(q[3]-0.03,H,q[4]-0.03,0.035,1):new THREE.BoxGeometry(q[3]-0.03,H,q[4]-0.03);b.translate(q[0]+q[3]/2,q[1]*PH+H/2,q[2]+q[4]/2);add(b,c);
-    if(studs)for(let i=0;i<q[3];i++)for(let k=0;k<q[4];k++)if(!filled.has((q[0]+i)+','+(q[1]+q[5])+','+(q[2]+k))){const s=(hi?treeStudG:treeStudM).clone();s.translate(q[0]+i+0.5,q[1]*PH+H,q[2]+k+0.5);add(s,c);}}
+  const ball=(x,y,z,rx,ry,rz,hex)=>{const g=new THREE.SphereGeometry(1,sg,Math.max(4,sg*0.7|0));g.scale(rx,ry,rz);g.translate(x,y,z);add(g,hex);};
+  const cyl=(x,y,z,r0,r1,h,hex)=>{const g=new THREE.CylinderGeometry(r1,r0,h,sg);g.translate(x,y+h/2,z);add(g,hex);};
+  const cone=(x,y,z,rad,h,hex)=>{const g=new THREE.ConeGeometry(rad,h,sg);g.translate(x,y+h/2,z);add(g,hex);};
+  const brown=COLORS[C.rbr][1],white=COLORS[C.wht][1],black=COLORS[C.blk][1],green=COLORS[C.grn][1];
+  let tTop=0,cc=green,x0=1e9,x1=-1e9;
+  for(const q of tp.L){if(q[6]===C.rbr||q[6]===C.wht||q[6]===C.blk)tTop=Math.max(tTop,q[1]+q[5]);else{cc=COLORS[q[6]][1];x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]+q[3]);}}
+  const t=tp.type,cx=t===2||t===4?0.5:1,yb=tTop*PH,yt=tp.top*PH,R=Math.max(cx-x0,x1-cx)*0.92,Hh=yt-yb;
+  if(t===0){cyl(cx,0,cx,0.95,0.7,0.35,brown);cyl(cx,0.3,cx,0.7,0.55,yb+0.4,brown);
+    // a round, bubbly crown: a core with ball-shaped lumps all over it
+    const cy=yb+Hh*0.5,ry=Math.min(Hh*0.5,R*1.15),lr=R*0.44;ball(cx,cy,cx,R*0.8,ry*0.9,R*0.8,cc);
+    for(let i=0;i<9;i++){const a=i/9*Math.PI*2+r()*0.4,el=(i%3-1)*0.55,d=R*0.62;ball(cx+Math.cos(a)*Math.cos(el)*d,cy+Math.sin(el)*ry*0.6,cx+Math.sin(a)*Math.cos(el)*d,lr,lr*1.05,lr,cc);}
+    ball(cx,cy+ry*0.72,cx,lr*1.1,lr,lr*1.1,cc);}
+  if(t===1){cyl(cx,0,cx,0.75,0.5,yb+0.5,brown);
+    for(let i=0;i<4;i++){const f=i/4;cone(cx,yb-0.35+f*Hh*0.78,cx,R*(1-f*0.62),Hh*0.42,cc);}}
+  if(t===2){cyl(cx,0,cx,0.44,0.36,yb+0.6,white);for(let y=0.6;y<yb-0.2;y+=0.95+r()*0.4)cyl(cx,y,cx,0.45,0.42,0.12,black);
+    ball(cx,yb+Hh*0.5,cx,R*0.72,Hh*0.55,R*0.72,cc);
+    for(let i=0;i<4;i++){const a=i/4*Math.PI*2+r(),d=R*0.45;ball(cx+Math.cos(a)*d,yb+Hh*(0.4+r()*0.25),cx+Math.sin(a)*d,R*0.38,Hh*0.3,R*0.38,cc);}}
+  if(t===3){ball(cx,yt*0.42,cx,R*0.8,yt*0.5,R*0.8,cc);
+    for(let i=0;i<5;i++){const a=i/5*Math.PI*2+r(),d=R*0.5;ball(cx+Math.cos(a)*d,yt*(0.32+r()*0.15),cx+Math.sin(a)*d,R*0.45,yt*0.36,R*0.45,cc);}}
+  if(t===4){cyl(0.5,0,0.5,0.07,0.05,0.64,green);
+    for(const s of[-1,1]){const g=new THREE.SphereGeometry(1,sg,Math.max(4,sg*0.7|0));g.scale(0.2,0.04,0.09);g.rotateZ(0.5*s);g.translate(0.5+0.17*s,0.26+0.08*(s>0),0.5);add(g,green);}
+    for(let k=0;k<5;k++){const a=k/5*Math.PI*2;ball(0.5+Math.cos(a)*0.17,0.67,0.5+Math.sin(a)*0.17,0.15,0.06,0.15,cc);}
+    ball(0.5,0.7,0.5,0.1,0.07,0.1,cc===COLORS[C.yel][1]?COLORS[C.org][1]:COLORS[C.yel][1]);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
   g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeBoundingSphere();return g;}
 function tplFits(tp,x,y,z,useOcc){for(const q of tp.L)for(let i=0;i<q[3];i++)for(let k=0;k<q[4];k++){const cx=x+q[0]+i,cz=z+q[2]+k,h=Hc(cx,cz);
@@ -498,7 +519,7 @@ function placeTrees(){clearTrees();const by={};
     for(const q of tp.L){const p={x:s.x+q[0],y:s.y+q[1],z:s.z+q[2],w:q[3],d:q[4],h:q[5],c:q[6],tree:T};T.pieces.push(p);
       for(let i=p.x;i<p.x+p.w;i++)for(let k=p.z;k<p.z+p.d;k++)for(let l=p.y;l<p.y+p.h;l++)occ.set(K(i,l,k),p);}
     trees.push(T);(by[s.t]=by[s.t]||[]).push(T);}
-  for(const id in by){const tp=getTpl(+id);if(!tp.hi){tp.hi=treeGeo(tp.L,'hi');tp.mid=treeGeo(tp.L,'mid');tp.lo=treeGeo(tp.L,'lo');}
+  for(const id in by){const tp=getTpl(+id);if(!tp.hi){tp.hi=treeGeo(tp,'hi');tp.mid=treeGeo(tp,'mid');tp.lo=treeGeo(tp,'lo');}
     for(const lvl of['hi','mid','lo']){const m=new THREE.InstancedMesh(tp[lvl],treeMat,by[id].length);m.frustumCulled=false;m.castShadow=lvl!=='lo';m.receiveShadow=true;
       m.userData={trees:true,tpl:+id,lvl,list:[]};m.count=0;scene.add(m);treeMeshes.push(m);}}
   refreshTrees(true);}
@@ -699,7 +720,7 @@ function makeFig(skin,shirt){
   // hip piece: block under the torso, a centre post between the legs, and pin caps on the sides
   const hip=new THREE.Mesh(rbox(1.95,0.4,1.0,0.06),hipM);hip.position.y=0.18;body.add(hip);
   const post=new THREE.Mesh(rbox(0.09,0.62,0.86,0.03),hipM);post.position.y=-0.12;body.add(post);
-  for(const s of[-1,1]){const pin=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,0.06,20),holeM);pin.rotation.z=Math.PI/2;pin.position.set(0.95*s,0,0);body.add(pin);}
+  for(const s of[-1,1]){const pin=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.05,20),hipM);pin.rotation.z=Math.PI/2;pin.position.set(0.95*s,0,0);body.add(pin);}
   const legs=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(0.49*s,0,0);body.add(p);
     const up=new THREE.Mesh(rbox(0.88,1.16,0.9,0.1,3),pantsM);up.position.y=-0.62;p.add(up);
     const ft=new THREE.Mesh(rbox(0.88,0.4,1.12,0.06),pantsM);ft.position.set(0,-1.24,0.11);p.add(ft);
@@ -738,7 +759,7 @@ function makeFig(skin,shirt){
   const L2=a=>a.map(p=>new THREE.Vector2(p[0],p[1]));
   headP.add(new THREE.Mesh(new THREE.LatheGeometry(L2([[0.70,0.95],[0.715,1.07],[0.70,1.18],[0.62,1.29],[0.45,1.36],[0.22,1.40],[0.001,1.41]]),48),hairM));
   headP.add(new THREE.Mesh(new THREE.LatheGeometry(L2([[0.685,0.30],[0.70,0.5],[0.712,0.75],[0.705,0.97]]),40,Math.PI-1.95,3.9),hairM));
-  const sw=new THREE.Mesh(rbox(0.95,0.17,0.24,0.06),hairM);sw.position.set(0.1,1.02,0.6);sw.rotation.set(0.42,0,-0.14);headP.add(sw);
+  const sw=new THREE.Mesh(new THREE.SphereGeometry(1,28,16),hairM);sw.scale.set(0.5,0.14,0.2);sw.position.set(0.12,1.02,0.58);sw.rotation.set(0.35,0,-0.16);headP.add(sw);
   root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});print.castShadow=false;
   return{g:root,body,torsoP,headP,legs,arms,elbows,hands,head,faceOpen,faceShut};
 }
@@ -766,40 +787,51 @@ function astuds(g,hex,nx,nz,y,x0,z0){for(let i=0;i<nx;i++)for(let k=0;k<nz;k++){
 function aeyes(g,x,y,z,r,dark){for(const s of[-1,1]){if(dark){const w=new THREE.Mesh(new THREE.SphereGeometry(r*1.25,12,10),am('#ffffff'));w.position.set(x*s,y,z-r*0.4);w.scale.z=0.5;g.add(w);}
   const e=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),am('#141414'));e.position.set(x*s,y,z);e.scale.z=0.55;g.add(e);
   const hl=new THREE.Mesh(new THREE.SphereGeometry(r*0.3,6,5),am('#ffffff'));hl.position.set(x*s+r*0.3,y+r*0.35,z+r*0.4);g.add(hl);}}
+// animals are smooth one-piece moulded figures (rounded bodies, tapered legs, painted eyes), not stacks of bricks
+function aell(g,rx,ry,rz,hex,x,y,z,seg=22){const m=new THREE.Mesh(new THREE.SphereGeometry(1,seg,Math.round(seg*0.7)),am(hex));m.scale.set(rx,ry,rz);m.position.set(x,y,z);g.add(m);return m;}
+function atube(g,r0,r1,h,hex,x,y,z,seg=16){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r0,h,seg),am(hex));m.position.set(x,y,z);g.add(m);return m;}
 function alegs(g,list,w,h,hex,hoof){return list.map(([x,z])=>{const p=new THREE.Group();p.position.set(x,h,z);g.add(p);
-  abox(p,w,hoof?h-0.22:h,w,hex,0,hoof?-(h-0.22)/2:-h/2,0,0.05);if(hoof)abox(p,w,0.22,w,hoof,0,-h+0.11,0,0.04);return p;});}
+  const hh=hoof?h-0.2:h;atube(p,w*0.42,w*0.55,hh,hex,0,-hh/2,0);aell(p,w*0.55,w*0.4,w*0.55,hex,0,0,0,14);
+  if(hoof)atube(p,w*0.48,w*0.44,0.22,hoof,0,-h+0.11,0);return p;});}
 const ANIMALS={
-  sheep(){const g=new THREE.Group(),W='#f2efe6',B='#2b2b2b';const legs=alegs(g,[[0.5,0.8],[-0.5,0.8],[0.5,-0.8],[-0.5,-0.8]],0.38,1.0,B);
-    const body=new THREE.Group();g.add(body);abox(body,1.8,1.4,2.6,W,0,1.7,0,0.3);astuds(body,W,2,3,2.4,-0.5,-1.0);
-    const tail=abox(body,0.4,0.42,0.3,W,0,2.0,-1.38,0.1);
-    const head=new THREE.Group();head.position.set(0,2.15,1.2);body.add(head);abox(head,0.8,0.92,1.0,B,0,0,0.45,0.15);abox(head,0.96,0.4,0.62,W,0,0.5,0.2,0.15);
-    for(const s of[-1,1]){const e=abox(head,0.42,0.14,0.22,B,0.52*s,0.16,0.25,0.05);e.rotation.z=-0.4*s;}aeyes(head,0.2,0.15,0.96,0.075,true);
+  sheep(){const g=new THREE.Group(),W='#f2efe6',B='#2b2b2b';const legs=alegs(g,[[0.5,0.8],[-0.5,0.8],[0.5,-0.8],[-0.5,-0.8]],0.36,1.05,B);
+    const body=new THREE.Group();g.add(body);aell(body,0.92,0.72,1.3,W,0,1.75,0);
+    const r=rng(7);for(let i=0;i<14;i++){const a=r()*Math.PI*2,b=r()*1.2-0.2,x=Math.cos(a)*Math.cos(b),y=Math.sin(b),z=Math.sin(a)*Math.cos(b);
+      aell(body,0.36,0.32,0.36,W,x*0.78,1.75+y*0.6,z*1.12,14);}
+    const tail=aell(body,0.2,0.2,0.18,W,0,1.95,-1.32,12);
+    const head=new THREE.Group();head.position.set(0,2.15,1.2);body.add(head);aell(head,0.38,0.44,0.5,B,0,-0.02,0.42);aell(head,0.42,0.24,0.34,W,0,0.36,0.2,14);
+    for(const s of[-1,1]){const e=aell(head,0.26,0.07,0.12,B,0.44*s,0.16,0.25,12);e.rotation.z=-0.45*s;}aeyes(head,0.19,0.14,0.86,0.075,true);
     return{g,body,legs,head,tail,hw:0.75,h:2.6,walk:1.6,run:5.5,snd:'baa'};},
-  pig(){const g=new THREE.Group(),P='#f290a9',D='#d9667f';const legs=alegs(g,[[0.45,0.7],[-0.45,0.7],[0.45,-0.7],[-0.45,-0.7]],0.42,0.62,P,D);
-    const body=new THREE.Group();g.add(body);abox(body,1.5,1.25,2.3,P,0,1.22,0,0.2);astuds(body,P,2,2,1.845,-0.5,-0.6);
-    const tail=new THREE.Mesh(new THREE.TorusGeometry(0.13,0.045,8,16,Math.PI*1.6),am(D));tail.position.set(0,1.5,-1.2);body.add(tail);
-    const head=new THREE.Group();head.position.set(0,1.45,1.05);body.add(head);abox(head,1.15,1.0,0.8,P,0,0,0.35,0.15);
-    const sn=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,0.26,20),am(D));sn.rotation.x=Math.PI/2;sn.position.set(0,-0.12,0.86);head.add(sn);
-    for(const s of[-1,1]){const n=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.04,10),am('#7a3646'));n.rotation.x=Math.PI/2;n.position.set(0.11*s,-0.12,1.0);head.add(n);
-      const e=abox(head,0.36,0.36,0.08,P,0.38*s,0.56,0.32,0.03);e.rotation.x=-0.5;e.rotation.z=-0.3*s;}
-    aeyes(head,0.27,0.17,0.76,0.07,false);return{g,body,legs,head,tail,hw:0.65,h:1.9,walk:1.4,run:5,snd:'oink'};},
-  cow(){const g=new THREE.Group(),W='#f5f5f0',B='#1f1f1f',P='#f2a7b0';const legs=alegs(g,[[0.62,1.1],[-0.62,1.1],[0.62,-1.1],[-0.62,-1.1]],0.46,1.3,W,B);
-    const body=new THREE.Group();g.add(body);abox(body,2.0,1.6,3.2,W,0,2.1,0,0.15);astuds(body,W,2,3,2.9,-0.5,-1.0);
-    abox(body,0.05,0.75,0.95,B,1.0,2.25,0.45,0.02);abox(body,0.05,0.6,0.8,B,-1.0,1.95,-0.75,0.02);abox(body,0.05,0.5,0.6,B,1.0,1.85,-0.9,0.02);abox(body,0.05,0.7,0.7,B,-1.0,2.3,0.7,0.02);
-    abox(body,0.6,0.3,0.6,P,0,1.2,-0.85,0.08);
-    const tail=new THREE.Group();tail.position.set(0,2.75,-1.6);tail.rotation.x=0.25;body.add(tail);abox(tail,0.12,1.0,0.12,W,0,-0.5,0,0.03);abox(tail,0.22,0.3,0.22,B,0,-1.05,0,0.05);
-    const head=new THREE.Group();head.position.set(0,2.6,1.55);body.add(head);abox(head,1.1,1.15,1.1,W,0,0,0.45,0.15);abox(head,1.05,0.5,0.36,P,0,-0.32,1.05,0.1);
-    abox(head,0.4,0.35,0.06,B,0.2,0.25,1.0,0.02);
-    for(const s of[-1,1]){const h2=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.09,0.42,10),am('#e4cd9e'));h2.position.set(0.42*s,0.7,0.3);h2.rotation.z=-0.55*s;head.add(h2);
-      abox(head,0.45,0.18,0.25,B,0.68*s,0.28,0.35,0.05);const n=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.04,10),am('#7a3646'));n.rotation.x=Math.PI/2;n.position.set(0.22*s,-0.35,1.24);head.add(n);}
-    aeyes(head,0.3,0.15,1.0,0.075,false);return{g,body,legs,head,tail,hw:0.85,h:3.2,walk:1.3,run:4.5,snd:'moo'};},
+  pig(){const g=new THREE.Group(),P='#f290a9',D='#d9667f';const legs=alegs(g,[[0.42,0.68],[-0.42,0.68],[0.42,-0.68],[-0.42,-0.68]],0.4,0.62,P,D);
+    const body=new THREE.Group();g.add(body);aell(body,0.78,0.64,1.18,P,0,1.24,0);
+    const tail=new THREE.Mesh(new THREE.TorusGeometry(0.13,0.045,8,16,Math.PI*1.6),am(D));tail.position.set(0,1.45,-1.16);body.add(tail);
+    const head=new THREE.Group();head.position.set(0,1.45,1.0);body.add(head);aell(head,0.56,0.5,0.46,P,0,0,0.3);
+    const sn=atube(head,0.27,0.25,0.24,D,0,-0.1,0.78,20);sn.rotation.x=Math.PI/2;
+    for(const s of[-1,1]){const n=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.04,10),am('#7a3646'));n.rotation.x=Math.PI/2;n.position.set(0.1*s,-0.1,0.9);head.add(n);
+      const e=new THREE.Mesh(new THREE.ConeGeometry(0.2,0.34,12),am(P));e.position.set(0.33*s,0.5,0.22);e.rotation.set(-0.35,0,-0.4*s);e.scale.z=0.45;head.add(e);}
+    aeyes(head,0.24,0.16,0.7,0.07,false);return{g,body,legs,head,tail,hw:0.65,h:1.9,walk:1.4,run:5,snd:'oink'};},
+  cow(){const g=new THREE.Group(),W='#f5f5f0',B='#1f1f1f',P='#f2a7b0';const legs=alegs(g,[[0.6,1.1],[-0.6,1.1],[0.6,-1.1],[-0.6,-1.1]],0.46,1.3,W,B);
+    const body=new THREE.Group();g.add(body);aell(body,0.98,0.8,1.62,W,0,2.15,0,28);
+    // black patches sit on the rounded body: work out how far out the surface is at each spot
+    for(const[s,dy,z,ry,rz]of[[1,0.15,0.5,0.36,0.46],[-1,-0.12,-0.7,0.32,0.42],[1,-0.22,-0.95,0.24,0.3],[-1,0.25,0.75,0.28,0.34]]){
+      const x=0.98*Math.sqrt(Math.max(0.05,1-(dy/0.8)**2-(z/1.62)**2));const sp=aell(body,0.08,ry,rz,B,(x-0.045)*s,2.15+dy,z,16);sp.rotation.y=-Math.atan2(z/1.62**2,x/0.98**2)*s;}
+    aell(body,0.32,0.18,0.32,P,0,1.38,-0.8,14);
+    const tail=new THREE.Group();tail.position.set(0,2.75,-1.55);tail.rotation.x=0.25;body.add(tail);atube(tail,0.05,0.06,1.0,W,0,-0.5,0,10);aell(tail,0.13,0.2,0.13,B,0,-1.05,0,12);
+    const head=new THREE.Group();head.position.set(0,2.6,1.55);body.add(head);aell(head,0.54,0.56,0.56,W,0,0,0.42,24);
+    aell(head,0.55,0.32,0.26,P,0,-0.3,0.98,18);aell(head,0.2,0.18,0.03,B,0.22,0.22,0.95,12);
+    for(const s of[-1,1]){const h2=new THREE.Mesh(new THREE.ConeGeometry(0.08,0.42,10),am('#e4cd9e'));h2.position.set(0.4*s,0.7,0.3);h2.rotation.z=-0.55*s;head.add(h2);
+      const ear=aell(head,0.26,0.1,0.14,B,0.66*s,0.28,0.35,12);ear.rotation.z=-0.3*s;
+      const n=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.04,10),am('#7a3646'));n.rotation.x=Math.PI/2;n.position.set(0.2*s,-0.32,1.24);head.add(n);}
+    aeyes(head,0.3,0.15,0.96,0.075,false);return{g,body,legs,head,tail,hw:0.85,h:3.2,walk:1.3,run:4.5,snd:'moo'};},
   chicken(){const g=new THREE.Group(),W='#fafafa',Y='#f5b21a',R='#d8261b';const legs=alegs(g,[[0.18,0],[-0.18,0]],0.1,0.48,Y);
-    for(const l of legs)abox(l,0.3,0.06,0.38,Y,0,-0.46,0.08,0.02);
-    const body=new THREE.Group();g.add(body);abox(body,0.85,0.75,1.05,W,0,0.86,0,0.2);
-    const wings=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(0.44*s,1.08,0);body.add(p);abox(p,0.12,0.5,0.75,W,0.04*s,-0.2,0,0.05);return p;});
-    const tail=abox(body,0.5,0.5,0.25,W,0,1.18,-0.55,0.08);tail.rotation.x=-0.4;
-    const head=new THREE.Group();head.position.set(0,1.32,0.4);body.add(head);abox(head,0.5,0.56,0.5,W,0,0,0.05,0.1);abox(head,0.12,0.28,0.45,R,0,0.36,0.03,0.04);
-    abox(head,0.22,0.14,0.24,Y,0,0,0.38,0.04);abox(head,0.12,0.18,0.1,R,0,-0.17,0.33,0.03);aeyes(head,0.2,0.08,0.3,0.05,false);
+    for(const l of legs)for(const a of[-0.5,0,0.5]){const t=atube(l,0.025,0.03,0.24,Y,Math.sin(a)*0.09,-0.46,0.07+Math.cos(a)*0.03,6);t.rotation.set(Math.PI/2,0,-a);}
+    const body=new THREE.Group();g.add(body);aell(body,0.44,0.4,0.56,W,0,0.88,0);
+    const wings=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(0.42*s,1.02,0);body.add(p);aell(p,0.07,0.26,0.38,W,0.02*s,-0.16,-0.02,14);return p;});
+    const tail=aell(body,0.12,0.3,0.2,W,0,1.18,-0.5,14);tail.rotation.x=-0.5;
+    const head=new THREE.Group();head.position.set(0,1.32,0.38);body.add(head);aell(head,0.26,0.29,0.26,W,0,0,0.05);
+    for(const[z,y]of[[-0.1,0.3],[0.04,0.36],[0.18,0.3]])aell(head,0.06,0.1,0.08,R,0,y,z,10);
+    const bk=new THREE.Mesh(new THREE.ConeGeometry(0.08,0.22,10),am(Y));bk.rotation.x=Math.PI/2;bk.position.set(0,0,0.38);head.add(bk);
+    aell(head,0.05,0.09,0.05,R,0,-0.16,0.3,10);aeyes(head,0.19,0.08,0.24,0.05,false);
     return{g,body,legs,head,tail,wings,hw:0.35,h:1.7,walk:1.8,run:5.5,snd:'cluck'};}};
 const ASND={baa:[480,400,0.55,'sawtooth',15],oink:[230,160,0.24,'square',28],moo:[160,120,1.0,'sawtooth',5],cluck:[850,560,0.08,'square',0]};
 function aSnd(t,d){if(!AC)return;try{const[f0,f1,len,type,vib]=ASND[t],vol=0.06*Math.max(0,1-d/32);if(vol<0.004)return;
@@ -1303,7 +1335,7 @@ function vehExtras(s){const g=new THREE.Group(),v=s.veh,W=s.data.W;const wheels=
     const sp=new THREE.Mesh(new THREE.BoxGeometry(0.66,r*1.05,0.16),vehHub);spin.add(sp);wheels.push({piv,spin,r,front:k===0});}});
   for(const[x,y,z,c]of v.beacons){const hex=c==='r'?'#ff2a1f':'#2f6bff',m=new THREE.Mesh(rbox(0.9,0.5,0.9,0.12),std(hex,0.3));m.material.emissive=lin(hex);m.material.emissiveIntensity=0.15;
     m.position.set(x+0.5,y*PH+0.25,z+0.5);g.add(m);beacons.push(m);}
-  const sw=new THREE.Mesh(new THREE.TorusGeometry(0.32,0.06,8,20),std('#222222',0.6));sw.position.set(W/2,2.6,v.seat-1.25);sw.rotation.x=-0.5;g.add(sw);
+  const sw=new THREE.Mesh(new THREE.TorusGeometry(0.32,0.06,8,20),std('#222222',0.6));sw.position.set(W/2,(v.seatY??1.2)+1.4,v.seat-1.25);sw.rotation.x=-0.5;g.add(sw);
   return{g,wheels,beacons};}
 function vehicleModel(s){const g=new THREE.Group(),W=s.data.W,D=s.data.D,inner=new THREE.Group();inner.position.set(-W/2,0,-D/2);g.add(inner);
   const by={};for(const q of s.data.L){const geo=brickGeo(q[3],q[4],q[5]).clone();geo.translate(q[0],q[1]*PH,q[2]);(by[q[6]]=by[q[6]]||[]).push(geo);}
@@ -1357,7 +1389,7 @@ function exitSpot(v){const c=Math.cos(v.heading),s=Math.sin(v.heading),e={hw:pla
   for(const dry of[true,false])for(const[lx,lz]of[[-(v.W/2+1.4),0],[v.W/2+1.4,0],[0,v.D/2+1.4],[0,-(v.D/2+1.4)]]){const x=v.pos.x+lx*c+lz*s,z=v.pos.z-lx*s+lz*c,h=Hc(Math.floor(x),Math.floor(z));if(h<=-99)continue;
     const y=Math.max(h*PH,vGround(x,z,v.pos.y))+0.02;if(dry&&y<WY-0.2)continue;if(y<=v.pos.y+1.3&&!entHit(e,x,y,z))return V(x,y,z);}
   return V(v.pos.x-(v.W/2+1.4)*c,v.pos.y+0.1,v.pos.z+(v.W/2+1.4)*s);}
-function enterVehicle(v){driving=v;v.inner.add(fig.g);fig.g.position.set(v.W/2,1.2,v.s.veh.seat);fig.g.rotation.set(0,Math.PI,0);fig.g.scale.set(1,1,1);
+function enterVehicle(v){driving=v;v.inner.add(fig.g);fig.g.position.set(v.W/2,v.s.veh.seatY??1.2,v.s.veh.seat);fig.g.rotation.set(0,Math.PI,0);fig.g.scale.set(1,1,1);
   emote=null;fidget=null;punchT=0;yaw=v.heading;pitch=0.3;sfx('pop');toast('W/S drive · A/D steer · Space horn'+(v.s.veh.siren?' · R siren':'')+' · E get out');}
 function exitVehicle(quiet){const v=driving;if(!v)return;driving=null;scene.add(fig.g);fig.g.rotation.set(0,0,0);
   player.pos.copy(exitSpot(v));if(!unstick(player)){player.pos.set(v.pos.x,v.pos.y+3.6,v.pos.z);unstick(player);}
@@ -1413,10 +1445,17 @@ function updCaptions(dt){if(!acc.captions||mode!=='survival')return;const night=
 /* ---------- my sets: save your own builds into the catalog ---------- */
 const MYKEY='brickworld-mysets',MAXSET=4000;
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function mySet(m){const data=norm(m.L);return{id:m.id,name:m.name,theme:'My sets',mine:true,data,n:data.L.length,cost:Math.ceil(data.L.length/2)};}
+function mySet(m){const data=norm(m.L);const s={id:m.id,name:m.name,theme:m.veh?'My sets · drivable':'My sets',mine:true,data,n:data.L.length,cost:Math.ceil(data.L.length/2)};if(m.veh)s.veh=myVeh(data);return s;}
+// a saved build marked as a vehicle gets wheels at each end and a seat: in the middle, on the first floor with headroom above it
+function myVeh(data){const W=data.W,D=data.D,o=new Set();let top=0;
+  for(const q of data.L){top=Math.max(top,q[1]+q[5]);for(let i=0;i<q[3];i++)for(let k=0;k<q[4];k++)for(let l=0;l<q[5];l++)o.add((q[0]+i)+','+(q[1]+l)+','+(q[2]+k));}
+  const sx=Math.floor(W/2),sz=Math.floor(D/2);let seatY=top;
+  for(let y=1;y<=top;y++){if(!o.has(sx+','+(y-1)+','+sz))continue;let free=true;for(let l=y;l<y+9;l++)if(o.has(sx+','+l+','+sz)){free=false;break;}if(free){seatY=y;break;}}
+  const siren=data.L.some(q=>q[6]===C.tbl||q[6]===C.trd);
+  return{wheels:[[Math.min(1.5,D*0.25),0.7],[Math.max(D-1.5,D*0.75),0.7]],seat:sz+0.5,seatY:seatY*PH,spd:18,acc:10,beacons:[],siren};}
 function loadMySets(){let a=[];try{a=JSON.parse(localStorage.getItem(MYKEY)||'[]');}catch(e){}
   if(!Array.isArray(a))return;for(const m of a.reverse())if(m&&m.id&&Array.isArray(m.L)&&m.L.length)SETS.unshift(mySet(m));}
-function storeMySets(){const a=SETS.filter(s=>s.mine).map(s=>({id:s.id,name:s.name,L:s.data.L}));try{localStorage.setItem(MYKEY,JSON.stringify(a));return true;}catch(e){return false;}}
+function storeMySets(){const a=SETS.filter(s=>s.mine).map(s=>s.veh?{id:s.id,name:s.name,L:s.data.L,veh:1}:{id:s.id,name:s.name,L:s.data.L});try{localStorage.setItem(MYKEY,JSON.stringify(a));return true;}catch(e){return false;}}
 // every brick touching the one you point at, and everything touching those (face to face, any side)
 function connectedBuild(start){const seen=new Set([start]),q=[start];
   while(q.length&&seen.size<MAXSET){const b=q.pop();
@@ -1432,11 +1471,12 @@ function startSaveSet(){updAim();const b=aim&&aim.brick;
   pendingSet=mySet({id:'my-'+Date.now().toString(36),name:'',L});renderThumbs([pendingSet]);
   $('saveImg').src=pendingSet.thumb||'';
   $('saveInfo').textContent=`${pendingSet.n} bricks · ${pendingSet.data.W} × ${pendingSet.data.D} studs`+(list.length>=MAXSET?' · very big, so only part of it was saved':'');
-  $('saveName').value='My build '+(SETS.filter(s=>s.mine).length+1);
+  $('saveName').value='My build '+(SETS.filter(s=>s.mine).length+1);$('saveVeh').checked=false;
   saveOpen=true;panelOpen=true;$('saveSet').hidden=false;if(document.pointerLockElement)document.exitPointerLock();
   setTimeout(()=>{$('saveName').focus();$('saveName').select();},30);}
 function endSaveSet(){saveOpen=false;pendingSet=null;$('saveSet').hidden=true;panelOpen=false;tryLock();}
-function confirmSaveSet(){const s=pendingSet;if(!s)return;s.name=($('saveName').value.trim()||'My build').slice(0,40);
+function confirmSaveSet(){let s=pendingSet;if(!s)return;const nm=($('saveName').value.trim()||'My build').slice(0,40);
+  if($('saveVeh').checked){s=mySet({id:s.id,name:nm,L:s.data.L,veh:1});renderThumbs([s]);}else s.name=nm;
   SETS.unshift(s);if(!storeMySets()){SETS.shift();sfx('no');toast('No room left to save this set. Delete an old one in My sets first.');return;}
   setSel=-1;setCache=null;setGhostKey='';renderBar();buildSetGrid();sfx('pop');toast(s.name+' saved! Find it in the sets catalog (B)');endSaveSet();}
 function deleteMySet(id){const i=SETS.findIndex(s=>s.id===id);if(i<0)return;const s=SETS.splice(i,1)[0];storeMySets();
